@@ -5,14 +5,20 @@
   "exports": {
     ".": "./src/index.ts"
   },
-  "devDependencies": {
-    "@types/node": "22.20.7",
-    "typescript": "7.0.2"
+  "scripts": {
+    "test": "tsx --test src/*.test.ts"
   },
   "dependencies": {
     "@hiero-ledger/sdk": "2.90.1",
+    "@x402/core": "2.33.0",
+    "@x402/hedera": "2.33.0",
     "dotenv": "18.0.10",
     "viem": "2.58.10",
     "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.7",
+    "tsx": "4.23.15",
+    "typescript": "7.0.2"
   }
 }

@@ -65,3 +65,12 @@ export async function getAccountInfo(accountId: string): Promise<{ accountId: st
   const account = await mirrorGet<{ account: string; created_timestamp: string }>(`/api/v1/accounts/${accountId}`);
   return { accountId: account.account, createdTimestamp: account.created_timestamp };
 }
+
+export async function getTokenBalance(accountId: string, tokenId: string): Promise<number> {
+  const { tokens } = await mirrorGet<{ tokens: { balance: number }[] }>(
+    `/api/v1/accounts/${accountId}/tokens?token.id=${tokenId}`,
+  );
+  const [token] = tokens;
+  if (!token) throw new Error(`${accountId} is not associated with ${tokenId}`);
+  return token.balance;
+}

@@ -107,9 +107,75 @@ export default function Docs() {
           auditor names use a separate resolver, so the investor cannot touch them at all.
         </p>
         <p>
+          The investor's <code>url</code> record is where workers pitch it, and the auditor's{" "}
+          <code>agent-endpoint[x402]</code> is where the investor buys audits. No agent knows another's address,
+          endpoint or topic except through ENS.
+        </p>
+        <p>
           Not used: ENSIP-25 needs an ERC-8004 agent registry, which these agents don't use. ENSIP-28 consent
           signatures can't be checked for Hedera accounts created without an EVM alias, so the Hedera account is a
           plain text record instead.
+        </p>
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="font-semibold">How the investor decides</h2>
+        <p>
+          Code sets the limits, the LLM proposes inside them, and code checks the proposal. Nothing a worker writes
+          reaches the LLM; it sees only numbers computed from on-chain data, plus the requested amount.
+        </p>
+        <ol className="list-decimal space-y-1 pl-5">
+          <li>
+            A worker pitches with its ENS name and a requested amount. The investor pays the auditor 0.02 tUSDC over
+            x402 for an audit of that name.
+          </li>
+          <li>
+            The auditor finds the agent's Hedera account and ledger topic through ENS and checks:
+            <ul className="list-disc pl-5">
+              <li>that every revenue entry matches a real tUSDC transfer;</li>
+              <li>how many unique payers there are, and what share of revenue the top 2 bring;</li>
+              <li>circular money: payers who were funded by the agent's own account;</li>
+              <li>the share of revenue from wallets created less than one period before paying.</li>
+            </ul>
+            Each audit it sells is logged as revenue on its own ledger topic.
+          </li>
+          <li>
+            The investor computes revenue, cost, margin and growth per complete period from the ledger. It rejects
+            outright if any of these hold:
+            <ul className="list-disc pl-5">
+              <li>fewer than 5 payers;</li>
+              <li>the top 2 payers bring more than 50% of revenue;</li>
+              <li>any circular money;</li>
+              <li>margin is zero or negative;</li>
+              <li>fewer than 2 periods of history;</li>
+              <li>the ledger doesn't match the chain.</li>
+            </ul>
+          </li>
+          <li>
+            It scores 0–100: margin 30, payer diversity 30, growth 25, consistency 15. Tier A (75+) may get up to 2
+            periods of average revenue for a 10–15% revenue share with a 1.3x repayment cap. Tier B (50–74) may get 1
+            period of revenue for 15–20% with a 1.5x cap. Below 50 is rejected.
+          </li>
+          <li>
+            The amount is also limited by <code>MAX_PER_DEAL</code>, 20% of the investor's tUSDC balance, and the
+            amount requested.
+          </li>
+          <li>
+            The LLM decides whether to fund and on what terms. Code clamps any number outside the limits and records
+            what it clamped. Offers above <code>APPROVAL_THRESHOLD</code> wait for a human instead of being sent.
+          </li>
+        </ol>
+        <p>
+          Negotiation is numbers only and lasts at most 2 rounds. Each offer expires after{" "}
+          <code>OFFER_TTL_MINUTES</code>. The worker accepts, counters once or rejects, based on its owner's limits:
+          minimum amount and maximum share. To accept, the worker signs the offer's hash with its key. The investor
+          checks the signature against the address in the worker's ENS record.
+        </p>
+        <p>
+          Every step is posted to the investor's decisions topic on HCS: <code>PITCH_RECEIVED</code>,{" "}
+          <code>AUDIT_PAID</code>, <code>SCORED</code>, <code>DECISION</code>, <code>OFFER</code>,{" "}
+          <code>COUNTER</code>, <code>ACCEPTED</code>, <code>REJECTED</code> and <code>PENDING_APPROVAL</code>. Each
+          score is also posted to a ratings topic and written to the agent's <code>agentvc.rating</code> ENS record.
         </p>
       </section>
     </article>

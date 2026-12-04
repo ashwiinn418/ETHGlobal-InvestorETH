@@ -7,7 +7,8 @@
     "node": ">=22"
   },
   "scripts": {
-    "typecheck": "pnpm -r exec tsc --noEmit"
+    "typecheck": "pnpm -r exec tsc --noEmit",
+    "test": "pnpm --filter @agent-investor/shared test"
   },
   "devDependencies": {
     "typescript": "7.0.2"

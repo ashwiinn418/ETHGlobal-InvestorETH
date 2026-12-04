@@ -217,3 +217,7 @@ export async function writeText(privateKey: string, name: string, key: string, v
 export function setFundingStatus(name: string, value: string): Promise<Hex> {
   return writeText(readAccounts().investor.key, name, agentTextKeys().fundingStatus, value);
 }
+
+export function setRating(name: string, value: string): Promise<Hex> {
+  return writeText(readAccounts().investor.key, name, agentTextKeys().rating, value);
+}

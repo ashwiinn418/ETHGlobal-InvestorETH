@@ -1,20 +1,17 @@
-import { PrivateKey, TransferTransaction } from "@hiero-ledger/sdk";
-import { x402Client, x402HTTPClient } from "@x402/core/client";
-import { createClientHederaSigner } from "@x402/hedera";
-import { ExactHederaScheme } from "@x402/hedera/exact/client";
+import { TransferTransaction } from "@hiero-ledger/sdk";
 import {
   type KeyPair,
   WORKERS,
   type WorkerName,
   clientFor,
   env,
-  network,
+  paidPost,
   periodMs,
   periodOf,
   readAccounts,
 } from "@agent-investor/shared";
 
-const MAX_PAYMENT = "100000"; // 0.1 tUSDC per call (6 decimals)
+const MAX_PAYMENT = 100_000; // 0.1 tUSDC per call (6 decimals)
 const MIN_DELAY_MS = 500;
 const MAX_DELAY_MS = 2500;
 const CALLS_IN_FLIGHT = 3; // per worker, so each period's calls fit inside DEMO_PERIOD_MINUTES
@@ -47,33 +44,6 @@ type Result = { ok: number; failed: number; revenue: number; payers: Set<string>
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const randomDelay = () => sleep(MIN_DELAY_MS + Math.random() * (MAX_DELAY_MS - MIN_DELAY_MS));
-
-function payingClient(payer: KeyPair): x402HTTPClient {
-  const signer = createClientHederaSigner(payer.id, PrivateKey.fromStringECDSA(payer.key), { network });
-  return new x402HTTPClient(
-    new x402Client()
-      .register("hedera:*", new ExactHederaScheme(signer))
-      .setSpendControls({
-        allowedAssets: [{ network, asset: env("USDC_TOKEN_ID"), maxAmountPerPayment: MAX_PAYMENT }],
-      }),
-  );
-}
-
-async function paidPost(payer: KeyPair, url: string, body: object): Promise<string> {
-  const request = { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) };
-  const unpaid = await fetch(url, request);
-  if (unpaid.status !== 402) throw new Error(`Expected 402 from ${url}, got ${unpaid.status}`);
-
-  const client = payingClient(payer);
-  const required = client.getPaymentRequiredResponse((name) => unpaid.headers.get(name), await unpaid.json());
-  const payment = await client.createPaymentPayload(required);
-  const paid = await fetch(url, {
-    ...request,
-    headers: { ...request.headers, ...client.encodePaymentSignatureHeader(payment) },
-  });
-  if (!paid.ok) throw new Error(`Paid call to ${url} failed: ${paid.status} ${await paid.text()}`);
-  return client.getPaymentSettleResponse((name) => paid.headers.get(name)).transaction;
-}
 
 let nextCallAt = 0;
 
@@ -114,7 +84,7 @@ async function call(plan: Plan, i: number, result: Result): Promise<void> {
   try {
     await oneAtATime(payer, async () => {
       await waitForCallSlot();
-      return paidPost(payer, url, { [spec.input]: inputs[i % inputs.length] });
+      return paidPost(payer, url, { [spec.input]: inputs[i % inputs.length] }, MAX_PAYMENT);
     });
     result.ok++;
     result.revenue += spec.price;

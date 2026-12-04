@@ -9,13 +9,14 @@
     "seed-payments": "tsx seed-payments.ts",
     "ens-register": "tsx ens-register.ts",
     "ens-setup-agents": "tsx ens-setup-agents.ts",
-    "ens-whois": "tsx ens-whois.ts"
+    "ens-whois": "tsx ens-whois.ts",
+    "fund-investor": "tsx fund-investor.ts",
+    "demo-pitches": "tsx demo-pitches.ts"
   },
   "dependencies": {
+    "@agent-investor/agents": "workspace:*",
     "@agent-investor/shared": "workspace:*",
     "@hiero-ledger/sdk": "2.90.1",
-    "@x402/core": "2.33.0",
-    "@x402/hedera": "2.33.0",
     "viem": "2.58.10"
   },
   "devDependencies": {

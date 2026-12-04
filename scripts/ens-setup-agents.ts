@@ -1,6 +1,8 @@
 import { type Address, type Hex, encodeFunctionData, formatEther, keccak256, labelhash, namehash, parseAbi, parseEther, toHex, zeroAddress } from "viem";
 import {
+  AUDITOR,
   ENSV2_SEPOLIA,
+  INVESTOR,
   PAYMENT_PREFERENCE_KEY,
   RESOLVER_ABI,
   ROLE_SET_TEXT,
@@ -29,7 +31,8 @@ type Agent = {
   group: "core" | "workers";
   description: string;
   ledger: string;
-  endpoint?: string;
+  url?: string;
+  paid?: boolean; // the url is an x402 endpoint
 };
 
 const client = await sepoliaClient();
@@ -54,13 +57,16 @@ const agents: Agent[] = [
     group: "core",
     description: "Investor agent: funds AI agents' running costs in exchange for a share of their revenue.",
     ledger: topics.decisions,
+    url: `http://localhost:${INVESTOR.port}`,
   },
   {
     label: "auditor",
     account: accounts.auditor,
     group: "core",
     description: "Auditor agent: checks whether worker agents' logged revenue is real.",
-    ledger: topics.ratings,
+    ledger: topics.ledgers.auditor,
+    url: `http://localhost:${AUDITOR.port}${AUDITOR.path}`,
+    paid: true,
   },
   ...Object.entries(WORKERS).map(([name, spec]) => ({
     label: name,
@@ -68,7 +74,8 @@ const agents: Agent[] = [
     group: "workers" as const,
     description: `${DESCRIPTIONS[name as keyof typeof DESCRIPTIONS]} Paid per call via x402 in tUSDC on Hedera.`,
     ledger: topics.ledgers[spec.account],
-    endpoint: `http://localhost:${spec.port}${spec.path}`,
+    url: `http://localhost:${spec.port}${spec.path}`,
+    paid: true,
   })),
 ];
 
@@ -76,7 +83,8 @@ function agentContext(agent: Agent, name: string): string {
   return [
     `# ${name}`,
     agent.description,
-    agent.endpoint ? `Call it at the agent-endpoint[x402] record; pay with tUSDC on Hedera testnet.` : null,
+    agent.paid ? `Call it at the agent-endpoint[x402] record; pay with tUSDC on Hedera testnet.` : null,
+    agent.url && !agent.paid ? `Pitch it with POST /pitch {ensName, requestedAmount} at the url record; answer offers at /respond.` : null,
     `Hedera account: ${agent.account.id} (${keys.hederaAccount}). HCS ledger topic: ${agent.ledger} (${keys.hederaLedger}).`,
   ]
     .filter(Boolean)
@@ -94,7 +102,8 @@ function recordCalls(agent: Agent): Hex[] {
     text(keys.agentContext, agentContext(agent, name)),
     text(keys.hederaAccount, agent.account.id),
     text(keys.hederaLedger, agent.ledger),
-    ...(agent.endpoint ? [text(keys.url, agent.endpoint), text(keys.x402Endpoint, agent.endpoint)] : []),
+    ...(agent.url ? [text(keys.url, agent.url)] : []),
+    ...(agent.url && agent.paid ? [text(keys.x402Endpoint, agent.url)] : []),
     encodeFunctionData({
       abi: RESOLVER_ABI,
       functionName: "setData",

@@ -1,6 +1,6 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { type Client, PrivateKey, TopicCreateTransaction } from "@hiero-ledger/sdk";
-import { TOPICS_FILE, type KeyPair, type Topics, operatorClient, readAccounts, writeLocal } from "@agent-investor/shared";
+import { TOPICS_FILE, type KeyPair, Topics, operatorClient, readAccounts, writeLocal } from "@agent-investor/shared";
 
 async function createTopic(client: Client, memo: string, writer: KeyPair): Promise<string> {
   const response = await new TopicCreateTransaction()
@@ -9,24 +9,27 @@ async function createTopic(client: Client, memo: string, writer: KeyPair): Promi
     .execute(client);
   const { topicId } = await response.getReceipt(client);
   if (!topicId) throw new Error(`Topic creation for "${memo}" returned no topic ID`);
+  console.log(`  ${memo}: ${topicId}`);
   return topicId.toString();
 }
 
-if (existsSync(TOPICS_FILE)) {
-  console.log("topics.local.json already exists — skipping.");
-} else {
-  const accounts = readAccounts();
-  const client = operatorClient();
-  const [workerA, workerB, workerC, decisions, ratings] = await Promise.all([
-    createTopic(client, "researchbot ledger", accounts.workerA),
-    createTopic(client, "signalbot ledger", accounts.workerB),
-    createTopic(client, "rentdata ledger", accounts.workerC),
-    createTopic(client, "investor decisions", accounts.investor),
-    createTopic(client, "auditor ratings", accounts.auditor),
-  ]);
-  client.close();
+// Creates only the topics missing from topics.local.json, so existing ledgers keep their history.
+const existing = existsSync(TOPICS_FILE) ? JSON.parse(readFileSync(TOPICS_FILE, "utf8")) : {};
+const accounts = readAccounts();
+const client = operatorClient();
+const ensure = (current: string | undefined, memo: string, writer: KeyPair) =>
+  current ? Promise.resolve(current) : createTopic(client, memo, writer);
 
-  const topics: Topics = { ledgers: { workerA, workerB, workerC }, decisions, ratings };
-  writeLocal(TOPICS_FILE, topics);
-  console.log(JSON.stringify(topics, null, 2));
-}
+const [workerA, workerB, workerC, auditor, decisions, ratings] = await Promise.all([
+  ensure(existing.ledgers?.workerA, "researchbot ledger", accounts.workerA),
+  ensure(existing.ledgers?.workerB, "signalbot ledger", accounts.workerB),
+  ensure(existing.ledgers?.workerC, "rentdata ledger", accounts.workerC),
+  ensure(existing.ledgers?.auditor, "auditor ledger", accounts.auditor),
+  ensure(existing.decisions, "investor decisions", accounts.investor),
+  ensure(existing.ratings, "investor ratings", accounts.investor),
+]);
+client.close();
+
+const topics = Topics.parse({ ledgers: { workerA, workerB, workerC, auditor }, decisions, ratings });
+writeLocal(TOPICS_FILE, topics);
+console.log(JSON.stringify(topics, null, 2));

@@ -6,4 +6,7 @@ export * from "./hcs.ts";
 export * from "./hedera.ts";
 export * from "./local.ts";
 export * from "./mirror.ts";
+export * from "./negotiation.ts";
+export * from "./pay.ts";
+export * from "./scoring.ts";
 export * from "./types.ts";

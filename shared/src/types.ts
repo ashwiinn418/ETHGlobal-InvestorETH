@@ -25,8 +25,67 @@ export const Accounts = z.object({
 export type Accounts = z.infer<typeof Accounts>;
 
 export const Topics = z.object({
-  ledgers: z.object({ workerA: z.string(), workerB: z.string(), workerC: z.string() }),
+  ledgers: z.object({ workerA: z.string(), workerB: z.string(), workerC: z.string(), auditor: z.string() }),
   decisions: z.string(),
   ratings: z.string(),
 });
 export type Topics = z.infer<typeof Topics>;
+
+export const AuditReport = z.object({
+  ensName: z.string(),
+  hederaAccount: z.string(),
+  ledgerTopic: z.string(),
+  revenueEntries: z.number().int(),
+  ledgerMatchesChain: z.boolean(),
+  uniquePayers: z.number().int(),
+  top2Share: z.number(),
+  circularFunding: z.array(z.string()),
+  newWalletShare: z.number(),
+  flags: z.array(z.string()),
+});
+export type AuditReport = z.infer<typeof AuditReport>;
+
+const Base = { ensName: z.string(), ts: z.string() };
+const Terms = { amount: z.number().int(), sharePct: z.number(), cap: z.number() };
+
+// Messages the investor posts to its decisions topic, one per negotiation step.
+export const DecisionMessage = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("PITCH_RECEIVED"), ...Base, requestedAmount: z.number().int() }),
+  z.object({ type: z.literal("AUDIT_PAID"), ...Base, auditor: z.string(), price: z.number().int(), txId: z.string() }),
+  z.object({
+    type: z.literal("SCORED"),
+    ...Base,
+    score: z.number(),
+    tier: z.enum(["A", "B", "REJECT"]),
+    hardReject: z.array(z.string()),
+    revenue: z.number().int(),
+    cost: z.number().int(),
+    margin: z.number(),
+    growth: z.number(),
+    periods: z.number().int(),
+  }),
+  z.object({
+    type: z.literal("DECISION"),
+    ...Base,
+    by: z.enum(["rules", "llm"]),
+    decision: z.enum(["fund", "reject"]),
+    ...Terms,
+    clamped: z.array(z.string()),
+    reason: z.string(),
+  }),
+  z.object({ type: z.literal("OFFER"), ...Base, offerId: z.string(), round: z.number().int(), ...Terms, expiresAt: z.string() }),
+  z.object({ type: z.literal("COUNTER"), ...Base, offerId: z.string(), amount: z.number().int(), sharePct: z.number() }),
+  z.object({ type: z.literal("ACCEPTED"), ...Base, offerId: z.string(), ...Terms, signer: z.string(), signature: z.string() }),
+  z.object({ type: z.literal("REJECTED"), ...Base, by: z.enum(["investor", "worker"]), offerId: z.string().optional(), reason: z.string() }),
+  z.object({ type: z.literal("PENDING_APPROVAL"), ...Base, amount: z.number().int(), threshold: z.number().int(), reason: z.string() }),
+]);
+export type DecisionMessage = z.infer<typeof DecisionMessage>;
+
+export const Rating = z.object({
+  ensName: z.string(),
+  score: z.number(),
+  tier: z.enum(["A", "B", "REJECT"]),
+  flags: z.array(z.string()),
+  ts: z.string(),
+});
+export type Rating = z.infer<typeof Rating>;

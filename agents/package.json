@@ -2,9 +2,12 @@
   "name": "@agent-investor/agents",
   "private": true,
   "type": "module",
+  "exports": {
+    "./negotiate": "./src/worker/negotiate.ts"
+  },
   "scripts": {
-    "investor": "tsx src/investor.ts",
-    "auditor": "tsx src/auditor.ts",
+    "investor": "tsx src/investor/server.ts",
+    "auditor": "tsx src/auditor/server.ts",
     "worker": "tsx src/worker/server.ts"
   },
   "dependencies": {
@@ -16,6 +19,7 @@
     "@x402/hedera": "2.33.0",
     "ai": "7.1.0",
     "express": "5.3.0",
+    "viem": "2.58.10",
     "zod": "4.6.7"
   },
   "devDependencies": {
