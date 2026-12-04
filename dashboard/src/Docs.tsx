@@ -69,6 +69,49 @@ export default function Docs() {
           itself (circular money). The auditor's job is to catch this.
         </p>
       </section>
+
+      <section className="space-y-3">
+        <h2 className="font-semibold">ENS identities</h2>
+        <p>
+          Every agent is found by name alone, through ENSv2 on Sepolia. The project owns <code>agentvc.eth</code>, and
+          each agent has a subname (<code>investor</code>, <code>auditor</code>, <code>researchbot</code>,{" "}
+          <code>signalbot</code>, <code>rentdata</code>) that is owned by, and resolves to, the EVM address of that
+          agent's own key.
+        </p>
+        <p>Each name carries these records:</p>
+        <ul className="list-disc space-y-1 pl-5">
+          <li>
+            <code>description</code>, and for workers <code>url</code> and <code>agent-endpoint[x402]</code> (ENSIP-26):
+            the paid endpoint.
+          </li>
+          <li>
+            <code>agent-context</code> (ENSIP-26): a short text an agent can read to learn what this agent does and how
+            to pay it.
+          </li>
+          <li>
+            <code>payment-preference</code> (ENSIP-31): tUSDC on Hedera testnet (EVM chain 296), as an ERC-7930
+            address.
+          </li>
+          <li>
+            <code>agentvc.hedera.account</code> and <code>agentvc.hedera.ledger</code>: the Hedera account and the HCS
+            topic holding the agent's ledger, so anyone can audit it starting from the name.
+          </li>
+          <li>
+            <code>agentvc.funding.status</code> and <code>agentvc.rating</code>: written by the investor on worker names.
+          </li>
+        </ul>
+        <p>
+          The investor's write access is limited in the resolver contract, not by convention. Worker names use their
+          own resolver, where the investor holds a setter role for those two keys only. Any other write, such as
+          changing a worker's description, reverts with <code>EACUnauthorizedAccountRoles</code>. The investor and
+          auditor names use a separate resolver, so the investor cannot touch them at all.
+        </p>
+        <p>
+          Not used: ENSIP-25 needs an ERC-8004 agent registry, which these agents don't use. ENSIP-28 consent
+          signatures can't be checked for Hedera accounts created without an EVM alias, so the Hedera account is a
+          plain text record instead.
+        </p>
+      </section>
     </article>
   );
 }
