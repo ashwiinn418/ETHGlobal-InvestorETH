@@ -25,3 +25,4 @@ The project idea, architecture, stack and step plan are the author's. Claude Cod
 | Step | What Claude did |
 | ---- | --------------- |
 | 0 — Repo skeleton | Set up the pnpm workspace, TypeScript config, Foundry project, blank Vite + React + Tailwind dashboard with a Docs page, README and this file. |
+| 1 — x402 spike | Read the Hedera x402 docs and package types, minted a test tUSDC HTS token, wrote the buyer-setup script, an x402-gated Express route and a paying client, and verified a settled tUSDC payment on testnet. |
