@@ -1,0 +1,22 @@
+{
+  "name": "@agent-investor/scripts",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "create-token": "tsx create-token.ts",
+    "setup-accounts": "tsx setup-accounts.ts",
+    "create-topics": "tsx create-topics.ts",
+    "seed-payments": "tsx seed-payments.ts"
+  },
+  "dependencies": {
+    "@agent-investor/shared": "workspace:*",
+    "@hiero-ledger/sdk": "2.90.1",
+    "@x402/core": "2.33.0",
+    "@x402/hedera": "2.33.0"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.7",
+    "tsx": "4.23.15",
+    "typescript": "7.0.2"
+  }
+}

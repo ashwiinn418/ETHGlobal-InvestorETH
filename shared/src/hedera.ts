@@ -1,13 +1,19 @@
 import { Client, PrivateKey } from "@hiero-ledger/sdk";
 import { env } from "./env.ts";
 
+export type KeyPair = { id: string; key: string };
+
 export const network = `hedera:${env("HEDERA_NETWORK")}` as const;
 
-export function operatorClient(): Client {
+export function clientFor(account: KeyPair): Client {
   return Client.forName(env("HEDERA_NETWORK")).setOperator(
-    env("OPERATOR_ID"),
-    PrivateKey.fromStringECDSA(env("OPERATOR_KEY")),
+    account.id,
+    PrivateKey.fromStringECDSA(account.key),
   );
+}
+
+export function operatorClient(): Client {
+  return clientFor({ id: env("OPERATOR_ID"), key: env("OPERATOR_KEY") });
 }
 
 export function hashscanTx(transactionId: string): string {

@@ -1,6 +1,5 @@
 import { TokenCreateTransaction } from "@hiero-ledger/sdk";
-import { env } from "../src/env.ts";
-import { operatorClient } from "../src/hedera.ts";
+import { env, operatorClient } from "@agent-investor/shared";
 
 const DECIMALS = 6;
 const INITIAL_SUPPLY = 1_000_000 * 10 ** DECIMALS;

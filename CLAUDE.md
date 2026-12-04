@@ -16,7 +16,7 @@ Guidance for Claude Code when working in this repo, and a record of how Claude i
 
 ## Stack (fixed)
 
-TypeScript, Node 22, pnpm workspaces, tsx, @hashgraph/sdk, @x402/express + @x402/hedera (Blocky402 facilitator), Express, Vercel AI SDK (`ai`) + zod, viem, Foundry, Vite + React + Tailwind, dotenv.
+TypeScript, Node 22, pnpm workspaces, tsx, @hiero-ledger/sdk (not @hashgraph/sdk), @x402/core + @x402/express + @x402/hedera (facilitator from `X402_FACILITATOR_URL`), Express, Vercel AI SDK (`ai`) + zod, viem, Foundry, Vite + React + Tailwind, dotenv.
 
 ## How Claude is used
 
@@ -26,3 +26,4 @@ The project idea, architecture, stack and step plan are the author's. Claude Cod
 | ---- | --------------- |
 | 0 — Repo skeleton | Set up the pnpm workspace, TypeScript config, Foundry project, blank Vite + React + Tailwind dashboard with a Docs page, README and this file. |
 | 1 — x402 spike | Read the Hedera x402 docs and package types, minted a test tUSDC HTS token, wrote the buyer-setup script, an x402-gated Express route and a paying client, and verified a settled tUSDC payment on testnet. |
+| 2 — Agents that earn | Built the shared Hedera/HCS/mirror helpers and ledger types, account and topic setup scripts, one configurable x402 worker that calls the LLM, pays its compute cost and logs revenue and cost to HCS, and a seeding script with one fake circular-revenue agent; verified ledger entries against on-chain transfers. |
