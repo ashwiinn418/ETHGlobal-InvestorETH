@@ -1,0 +1,18 @@
+{
+  "name": "@agent-investor/agents",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "investor": "tsx src/investor.ts",
+    "auditor": "tsx src/auditor.ts",
+    "worker": "tsx src/worker.ts"
+  },
+  "dependencies": {
+    "@agent-investor/shared": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.7",
+    "tsx": "4.23.15",
+    "typescript": "7.0.2"
+  }
+}

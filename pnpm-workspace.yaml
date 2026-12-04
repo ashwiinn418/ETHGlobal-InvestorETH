@@ -1,0 +1,7 @@
+packages:
+  - agents
+  - shared
+  - dashboard
+
+allowBuilds:
+  esbuild: true

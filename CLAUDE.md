@@ -1,0 +1,27 @@
+# CLAUDE.md
+
+Guidance for Claude Code when working in this repo, and a record of how Claude is used in the project.
+
+## Rules
+
+- Build one step at a time; do only what the current step asks.
+- No extra features, files, abstractions or dependencies unless asked. Ask before adding a dependency.
+- Before installing any package, check it exists on npm and use its current stable version. If a named package doesn't exist or has a different name, stop and say so — never substitute silently.
+- Small, readable files. No dead code, no commented-out code, no stray `console.log`s.
+- Never commit secrets. Read config only from `.env`.
+- Conventional commit messages: `feat|fix|chore|docs|test(scope): message`.
+- Guardrails live in code, never only in prompts: the LLM proposes, code validates.
+- No mock or fallback data once the real integration exists; failures surface as errors.
+- Keep the dashboard minimal and keep its Docs page (`dashboard/src/Docs.tsx`) in sync with how the system works.
+
+## Stack (fixed)
+
+TypeScript, Node 22, pnpm workspaces, tsx, @hashgraph/sdk, @x402/express + @x402/hedera (Blocky402 facilitator), Express, Vercel AI SDK (`ai`) + zod, viem, Foundry, Vite + React + Tailwind, dotenv.
+
+## How Claude is used
+
+The project idea, architecture, stack and step plan are the author's. Claude Code is used as a pair programmer, one reviewed step at a time; the author reviews and commits every change.
+
+| Step | What Claude did |
+| ---- | --------------- |
+| 0 — Repo skeleton | Set up the pnpm workspace, TypeScript config, Foundry project, blank Vite + React + Tailwind dashboard with a Docs page, README and this file. |
