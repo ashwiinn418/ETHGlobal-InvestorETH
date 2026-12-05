@@ -1,17 +1,15 @@
-import { ExternalLink } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
 import Chip from "../components/Chip.tsx";
+import ExplorerLinks from "../components/ExplorerLinks.tsx";
 import type { Decision } from "../data/snapshot.ts";
 import { fullTime, shortName, timeAgo, toMs } from "../lib/format.ts";
-import { txLink } from "../lib/links.ts";
-import { TYPE_TONE, describe, offerIdOf, txIdOf } from "./messages.ts";
+import { TYPE_TONE, describe, explorerLinks, offerIdOf } from "./messages.ts";
 
-// One HCS decision: when, what type, which agent, what happened, and the on-chain transaction if any.
+// One HCS decision: when, what type, which agent, what happened, and its HashScan links.
 export default function DecisionRow({ message, showAgent = true, compact = false }: { message: Decision; showAgent?: boolean; compact?: boolean }) {
   const { summary, detail } = describe(message);
   const at = toMs(message.consensusTimestamp);
-  const txId = txIdOf(message);
   const offerId = offerIdOf(message);
 
   return (
@@ -39,12 +37,7 @@ export default function DecisionRow({ message, showAgent = true, compact = false
         )}
       </div>
       <div className="order-4 col-span-2 md:order-none md:col-span-1 md:pt-0.5">
-        {txId && (
-          <a href={txLink(txId)} target="_blank" rel="noreferrer" className="num inline-flex items-center gap-1 text-[11.5px] text-faint hover:text-accent-ink">
-            HashScan
-            <ExternalLink className="size-3" strokeWidth={1.75} />
-          </a>
-        )}
+        <ExplorerLinks links={explorerLinks(message)} className="md:max-w-[150px] md:justify-end" />
       </div>
     </li>
   );

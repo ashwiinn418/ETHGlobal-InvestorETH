@@ -57,6 +57,10 @@
     overflow-x: clip;
   }
 
+  html:has([data-docs]) {
+    scroll-behavior: smooth;
+  }
+
   ::selection {
     background: rgb(242 106 46 / 0.35);
   }
@@ -117,6 +121,15 @@
   background-image: radial-gradient(rgb(255 255 255 / 0.07) 1px, transparent 1.2px);
   background-size: 24px 24px;
   mask-image: radial-gradient(ellipse 80% 70% at 50% 30%, black 30%, transparent 80%);
+}
+
+/* Horizontal tab strips scroll without showing a scrollbar. */
+@utility no-scrollbar {
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
 }
 
 @keyframes flow-dash {

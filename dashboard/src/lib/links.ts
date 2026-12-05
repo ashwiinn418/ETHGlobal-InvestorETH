@@ -13,3 +13,5 @@ export const contractLink = (id: string) => `${HASHSCAN}/contract/${id}`;
 export const topicLink = (id: string) => `${HASHSCAN}/topic/${id}`;
 export const tokenLink = (id: string) => `${HASHSCAN}/token/${id}`;
 export const sepoliaAddressLink = (address: string) => `https://sepolia.etherscan.io/address/${address}`;
+// Any HCS message opens on HashScan by its consensus timestamp.
+export const messageLink = (consensusTimestamp: string) => `${HASHSCAN}/transaction/${consensusTimestamp}`;

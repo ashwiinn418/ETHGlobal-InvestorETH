@@ -11,7 +11,7 @@ export default function Hero() {
       <div className="pointer-events-none absolute -top-40 -left-60 -z-10 size-[720px] rounded-full bg-[radial-gradient(closest-side,rgb(242_106_46/0.16),transparent)] blur-3xl" />
       <div className="pointer-events-none absolute top-1/3 -right-72 -z-10 size-[640px] rounded-full bg-[radial-gradient(closest-side,rgb(255_140_60/0.10),transparent)] blur-3xl" />
 
-      <div className="mx-auto grid max-w-7xl items-center gap-4 px-5 pt-14 pb-20 sm:px-8 sm:pt-20 lg:min-h-[calc(100dvh-72px)] lg:grid-cols-[minmax(0,0.92fr)_minmax(0,1.08fr)] lg:gap-10 lg:py-16">
+      <div className="mx-auto grid max-w-7xl items-center gap-4 px-5 pt-14 pb-20 sm:px-8 sm:pt-20 lg:min-h-[calc(100dvh-64px)] lg:grid-cols-[minmax(0,0.92fr)_minmax(0,1.08fr)] lg:gap-10 lg:py-16">
         <div className="max-w-xl">
           <p className="eyebrow">Live on Hedera testnet</p>
           <h1 className="display mt-6 text-[44px] sm:text-[64px] lg:text-[68px] xl:text-[80px]">

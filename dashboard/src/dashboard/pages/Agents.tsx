@@ -6,7 +6,7 @@ import { EmptyState, Skeleton } from "../../components/States.tsx";
 import type { Agent } from "../../data/ens.ts";
 import type { Snapshot } from "../../data/snapshot.ts";
 import { pct, tusdc } from "../../lib/format.ts";
-import { accountLink, topicLink } from "../../lib/links.ts";
+import { accountLink, contractLink, topicLink } from "../../lib/links.ts";
 import { ROLE_TONE } from "../AgentList.tsx";
 import { Live, PageHeader } from "../Live.tsx";
 import { ledgerTotals } from "../derive.ts";
@@ -58,6 +58,11 @@ function AgentCard({ agent, data }: { agent: Agent; data: Snapshot }) {
         </Field>
         <Field label="Hedera account">{agent.hederaAccount ? <IdValue value={agent.hederaAccount} href={accountLink(agent.hederaAccount)} /> : "none"}</Field>
         <Field label="HCS ledger">{agent.ledgerTopic ? <IdValue value={agent.ledgerTopic} href={topicLink(agent.ledgerTopic)} /> : "none"}</Field>
+        {agent.payTo && (
+          <Field label="payTo">
+            <IdValue value={agent.payTo} href={contractLink(agent.payTo)} />
+          </Field>
+        )}
       </div>
     </article>
   );

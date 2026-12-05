@@ -1,7 +1,9 @@
 import type { Deal } from "@agent-investor/shared/deals";
 import type { Tone } from "../components/Chip.tsx";
+import type { ExplorerLink } from "../components/ExplorerLinks.tsx";
 import type { Decision } from "../data/snapshot.ts";
 import { shortName, tusdc } from "../lib/format.ts";
+import { accountLink, contractLink, messageLink, txLink } from "../lib/links.ts";
 
 export type DecisionType = Decision["type"];
 
@@ -72,7 +74,21 @@ export function describe(m: Decision): { summary: string; detail?: string } {
   }
 }
 
-export const txIdOf = (m: Decision): string | undefined => ("txId" in m ? m.txId : undefined);
+const HEDERA_ID = /^\d+\.\d+\.\d+$/;
+
+// Every HashScan page a message points to: its transfer, contract, accounts, and the HCS message itself.
+export function explorerLinks(m: Decision): ExplorerLink[] {
+  const links: ExplorerLink[] = [];
+  if ("txId" in m) links.push({ label: "Tx", href: txLink(m.txId) });
+  if ("contractId" in m) links.push({ label: "Contract", href: contractLink(m.contractId) });
+  if (m.type === "TRANCHE_RELEASED") links.push({ label: "Vendor", href: accountLink(m.to) });
+  if (m.type === "DEFAULT_SUSPECTED") {
+    links.push({ label: "Contract", href: contractLink(m.expected) });
+    if (HEDERA_ID.test(m.found)) links.push({ label: "New payTo", href: accountLink(m.found) });
+  }
+  links.push({ label: "Message", href: messageLink(m.consensusTimestamp) });
+  return links;
+}
 export const offerIdOf = (m: Decision): string | undefined => ("offerId" in m ? m.offerId : undefined);
 
 export function dealStatus(deal: Deal): { label: string; tone: Tone } {

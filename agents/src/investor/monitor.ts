@@ -55,7 +55,7 @@ async function checkDeal(deal: Deal, messages: DecisionMessage[]): Promise<void>
   }
   if (deal.totalRepaid >= deal.capAmount) {
     await logDecision({ type: "DEAL_CLOSED", ensName, offerId, totalRepaid: deal.totalRepaid, capAmount: deal.capAmount });
-    await setFundingStatus(ensName, `repaid ${deal.cap}x ✓`);
+    await setFundingStatus(ensName, `repaid ${deal.cap}x`);
     return;
   }
   if (deal.stopped) return;

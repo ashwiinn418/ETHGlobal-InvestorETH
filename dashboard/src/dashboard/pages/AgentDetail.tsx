@@ -5,12 +5,13 @@ import IdValue from "../../components/IdValue.tsx";
 import Panel from "../../components/Panel.tsx";
 import Stat from "../../components/Stat.tsx";
 import { EmptyState, Skeleton, SkeletonRows } from "../../components/States.tsx";
-import { type Agent, keys } from "../../data/ens.ts";
+import { type Agent, hederaTokenFrom, keys } from "../../data/ens.ts";
 import type { Snapshot } from "../../data/snapshot.ts";
 import { pct, tusdc } from "../../lib/format.ts";
-import { accountLink, contractLink, sepoliaAddressLink, topicLink } from "../../lib/links.ts";
+import { accountLink, contractLink, sepoliaAddressLink, tokenLink, topicLink } from "../../lib/links.ts";
 import { ROLE_TONE } from "../AgentList.tsx";
 import { DecisionList } from "../DecisionRow.tsx";
+import LedgerList from "../LedgerList.tsx";
 import { Live, PageHeader } from "../Live.tsx";
 import Legend from "../charts/Legend.tsx";
 import PeriodBars, { COST_COLOR, REVENUE_COLOR } from "../charts/PeriodBars.tsx";
@@ -18,6 +19,7 @@ import { ledgerTotals, newestFirst, ofType, periodBars } from "../derive.ts";
 import { dealStatus } from "../messages.ts";
 
 function Records({ agent }: { agent: Agent }) {
+  const token = hederaTokenFrom(agent.paymentPreference);
   const rows: [string, ReactNode][] = [
     ["ETH address", agent.address && <IdValue value={agent.address} href={sepoliaAddressLink(agent.address)} />],
     [keys.hederaAccount, agent.hederaAccount && <IdValue value={agent.hederaAccount} href={accountLink(agent.hederaAccount)} />],
@@ -28,6 +30,7 @@ function Records({ agent }: { agent: Agent }) {
     [keys.x402Endpoint, agent.x402Endpoint && <IdValue value={agent.x402Endpoint} />],
     [keys.url, agent.url && <IdValue value={agent.url} />],
     ["payment-preference", agent.paymentPreference.length ? <IdValue value={agent.paymentPreference.join(", ")} /> : null],
+    ["tUSDC token", token && <IdValue value={token} href={tokenLink(token)} />],
   ];
   return (
     <dl className="divide-y divide-line">
@@ -59,6 +62,19 @@ function WorkerNumbers({ agent, data }: { agent: Agent; data: Snapshot }) {
         action={<Legend items={[{ label: "Revenue", color: REVENUE_COLOR }, { label: "Cost", color: COST_COLOR }]} />}
       >
         {bars.length ? <PeriodBars bars={bars} /> : <EmptyState title="No ledger entries yet">Entries appear when customers pay this worker.</EmptyState>}
+      </Panel>
+      <Panel
+        title="Ledger entries"
+        description={
+          agent.ledgerTopic ? (
+            <span className="inline-flex items-center gap-1.5">
+              HCS topic <IdValue value={agent.ledgerTopic} href={topicLink(agent.ledgerTopic)} />
+            </span>
+          ) : undefined
+        }
+        bodyClassName=""
+      >
+        {ledger.length ? <LedgerList ledger={ledger} /> : <EmptyState title="No ledger entries yet">Entries appear when customers pay this worker.</EmptyState>}
       </Panel>
     </>
   );

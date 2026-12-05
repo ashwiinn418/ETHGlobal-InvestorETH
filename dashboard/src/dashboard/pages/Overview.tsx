@@ -6,7 +6,7 @@ import Stat from "../../components/Stat.tsx";
 import { EmptyState, Skeleton, SkeletonRows } from "../../components/States.tsx";
 import type { Snapshot } from "../../data/snapshot.ts";
 import { tusdc } from "../../lib/format.ts";
-import { accountLink } from "../../lib/links.ts";
+import { accountLink, tokenLink } from "../../lib/links.ts";
 import AgentList from "../AgentList.tsx";
 import { DecisionList } from "../DecisionRow.tsx";
 import { Live, PageHeader } from "../Live.tsx";
@@ -42,7 +42,17 @@ function Body({ data }: { data: Snapshot }) {
           label="Investor balance"
           value={data.investorBalance === null ? "n/a" : tusdc(data.investorBalance)}
           unit="tUSDC"
-          foot={data.investor.hederaAccount && <IdValue value={data.investor.hederaAccount} href={accountLink(data.investor.hederaAccount)} />}
+          foot={
+            <span className="flex flex-col items-start gap-1">
+              {data.investor.hederaAccount && <IdValue value={data.investor.hederaAccount} href={accountLink(data.investor.hederaAccount)} />}
+              {data.tokenId && (
+                <span className="flex min-w-0 items-center gap-1.5">
+                  <span className="text-faint">token</span>
+                  <IdValue value={data.tokenId} href={tokenLink(data.tokenId)} />
+                </span>
+              )}
+            </span>
+          }
         />
         <Stat label="Capital deployed" value={tusdc(deployedTotal)} unit="tUSDC" foot={`${ofType(data.decisions, "TRANCHE_RELEASED").length} tranches across ${data.deals.length} deals`} />
         <Stat label="Repaid to investor" value={tusdc(repaidTotal)} unit="tUSDC" foot={`Caps total ${tusdc(capTotal)} tUSDC`} />

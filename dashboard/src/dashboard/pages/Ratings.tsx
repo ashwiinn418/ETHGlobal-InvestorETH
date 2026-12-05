@@ -1,13 +1,14 @@
 import { TIERS } from "@agent-investor/shared/scoring";
 import { Link } from "react-router";
 import Chip from "../../components/Chip.tsx";
+import ExplorerLinks from "../../components/ExplorerLinks.tsx";
 import IdValue from "../../components/IdValue.tsx";
 import Panel from "../../components/Panel.tsx";
 import Progress from "../../components/Progress.tsx";
 import { EmptyState, Skeleton } from "../../components/States.tsx";
 import type { RatingEntry, Snapshot } from "../../data/snapshot.ts";
 import { fullTime, shortName, timeAgo, toMs } from "../../lib/format.ts";
-import { topicLink } from "../../lib/links.ts";
+import { messageLink, topicLink } from "../../lib/links.ts";
 import { Live, PageHeader } from "../Live.tsx";
 import { latestRatings, newestFirst } from "../derive.ts";
 
@@ -44,9 +45,12 @@ function RatingCard({ rating, rank }: { rating: RatingEntry; rank: number }) {
       ) : (
         <p className="mt-4 text-[12.5px] text-muted">No audit flags.</p>
       )}
-      <p className="num mt-4 text-[11.5px] text-faint" title={fullTime(toMs(rating.ts))}>
-        rated {timeAgo(toMs(rating.ts))}
-      </p>
+      <div className="mt-4 flex items-center justify-between gap-3">
+        <p className="num text-[11.5px] text-faint" title={fullTime(toMs(rating.ts))}>
+          rated {timeAgo(toMs(rating.ts))}
+        </p>
+        <ExplorerLinks links={[{ label: "Message", href: messageLink(rating.consensusTimestamp) }]} />
+      </div>
     </article>
   );
 }
@@ -78,13 +82,14 @@ function Body({ data }: { data: Snapshot }) {
       >
         <ul>
           {newestFirst(data.ratings).map((r) => (
-            <li key={r.seq} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 border-b border-line px-5 py-3 last:border-b-0 sm:grid-cols-[96px_minmax(0,1fr)_80px_auto]">
+            <li key={r.seq} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 border-b border-line px-5 py-3 last:border-b-0 sm:grid-cols-[96px_minmax(0,1fr)_80px_auto_auto]">
               <span className="num order-3 text-[11.5px] text-faint sm:order-none" title={fullTime(toMs(r.ts))}>
                 {timeAgo(toMs(r.ts))}
               </span>
               <span className="truncate text-sm">{shortName(r.ensName)}</span>
               <span className="num order-4 text-right text-sm sm:order-none sm:text-left">{r.score}/100</span>
               <Chip tone={tierTone(r.tier)}>{r.tier}</Chip>
+              <ExplorerLinks className="order-5 sm:order-none" links={[{ label: "Message", href: messageLink(r.consensusTimestamp) }]} />
             </li>
           ))}
         </ul>
