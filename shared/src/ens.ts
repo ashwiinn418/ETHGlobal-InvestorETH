@@ -2,14 +2,11 @@ import { TokenId } from "@hiero-ledger/sdk";
 import {
   type Address,
   type Hex,
-  bytesToBigInt,
-  bytesToHex,
   concat,
   createPublicClient,
   createWalletClient,
   decodeFunctionResult,
   encodeFunctionData,
-  hexToBytes,
   http,
   namehash,
   parseAbi,
@@ -19,6 +16,7 @@ import { privateKeyToAccount } from "viem/accounts";
 import { sepolia } from "viem/chains";
 import { normalize, packetToBytes } from "viem/ens";
 import { env } from "./env.ts";
+import { PAYMENT_PREFERENCE_KEY, agentTextKeysFor, decodePaymentPreference } from "./records.ts";
 import { readAccounts } from "./local.ts";
 
 // ENSv2 contracts on Sepolia, from https://docs.ens.domains/learn/deployments#sepolia-ensv2.
@@ -46,27 +44,11 @@ export const RESOLVER_ABI = parseAbi([
 const UNIVERSAL_RESOLVER_ABI = parseAbi(["function resolve(bytes name, bytes data) view returns (bytes, address)"]);
 const DATA_ABI = parseAbi(["function data(bytes32 node, string key) view returns (bytes)"]);
 
-// ENSIP-31 data record key.
-export const PAYMENT_PREFERENCE_KEY = "payment-preference";
-
 const HEDERA_EVM_CHAIN_IDS: Record<string, number> = { mainnet: 295, testnet: 296, previewnet: 297 };
 
 export const ensRootName = () => normalize(env("ENS_ROOT_NAME"));
 
-export function agentTextKeys() {
-  const project = ensRootName().split(".")[0];
-  return {
-    description: "description",
-    url: "url",
-    agentContext: "agent-context", // ENSIP-26
-    x402Endpoint: "agent-endpoint[x402]", // ENSIP-26
-    hederaAccount: `${project}.hedera.account`,
-    hederaLedger: `${project}.hedera.ledger`,
-    payTo: `${project}.hedera.payto`, // set by the worker itself when its revenue goes to a split contract
-    fundingStatus: `${project}.funding.status`,
-    rating: `${project}.rating`,
-  };
-}
+export const agentTextKeys = () => agentTextKeysFor(ensRootName());
 
 export const evmKey = (privateKey: string): Hex => (privateKey.startsWith("0x") ? privateKey : `0x${privateKey}`) as Hex;
 export const evmAddress = (privateKey: string): Address => privateKeyToAccount(evmKey(privateKey)).address;
@@ -117,26 +99,6 @@ export function hederaTokenPaymentPreference(tokenId: string): Hex {
   const chainId = HEDERA_EVM_CHAIN_IDS[env("HEDERA_NETWORK")];
   if (!chainId) throw new Error(`No Hedera EVM chain ID for network ${env("HEDERA_NETWORK")}`);
   return erc7930(chainId, `0x${TokenId.fromString(tokenId).toEvmAddress()}`);
-}
-
-// ENSIP-31: a malformed record is ignored entirely.
-export function decodePaymentPreference(value: Hex): string[] {
-  const bytes = hexToBytes(value);
-  const entries: string[] = [];
-  let i = 0;
-  while (i < bytes.length) {
-    const referenceLength = bytes[i + 4];
-    if (referenceLength === undefined) return [];
-    const addressLength = bytes[i + 5 + referenceLength];
-    const end = i + 6 + referenceLength + (addressLength ?? 0);
-    if (addressLength === undefined || end > bytes.length || bytes[i] !== 0 || bytes[i + 1] !== 1) return [];
-    const chainType = bytesToHex(bytes.slice(i + 2, i + 4));
-    const chainId = bytesToBigInt(bytes.slice(i + 5, i + 5 + referenceLength));
-    const target = addressLength ? bytesToHex(bytes.slice(end - addressLength, end)) : "native";
-    entries.push(`${chainType === "0x0000" ? "eip155" : chainType}:${chainId}/${target}`);
-    i = end;
-  }
-  return entries;
 }
 
 async function resolveData(name: string, key: string): Promise<Hex> {

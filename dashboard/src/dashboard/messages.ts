@@ -1,0 +1,83 @@
+import type { Deal } from "@agent-investor/shared/deals";
+import type { Tone } from "../components/Chip.tsx";
+import type { Decision } from "../data/snapshot.ts";
+import { shortName, tusdc } from "../lib/format.ts";
+
+export type DecisionType = Decision["type"];
+
+export const TYPE_TONE: Record<DecisionType, Tone> = {
+  PITCH_RECEIVED: "neutral",
+  AUDIT_PAID: "neutral",
+  SCORED: "accent",
+  DECISION: "accent",
+  OFFER: "accent",
+  COUNTER: "warn",
+  ACCEPTED: "good",
+  REJECTED: "bad",
+  PENDING_APPROVAL: "warn",
+  APPROVED: "good",
+  DEAL_OPENED: "good",
+  TRANCHE_RELEASED: "accent",
+  REPAYMENT: "good",
+  FUNDING_STOPPED: "bad",
+  DEFAULT_SUSPECTED: "warn",
+  DEAL_CLOSED: "good",
+};
+
+const terms = (amount: number, sharePct: number, cap: number) => `${tusdc(amount)} tUSDC at ${sharePct}% to ${cap}x`;
+
+// One line per message, plus the longer reason when the message carries one.
+export function describe(m: Decision): { summary: string; detail?: string } {
+  switch (m.type) {
+    case "PITCH_RECEIVED":
+      return { summary: `Asked for ${tusdc(m.requestedAmount)} tUSDC` };
+    case "AUDIT_PAID":
+      return { summary: `Paid ${shortName(m.auditor)} ${tusdc(m.price)} tUSDC for an audit` };
+    case "SCORED":
+      return {
+        summary: `Score ${m.score}/100, tier ${m.tier}${m.hardReject.length ? `, ${m.hardReject.length} hard reject${m.hardReject.length > 1 ? "s" : ""}` : ""}`,
+        detail: m.hardReject.join("; ") || undefined,
+      };
+    case "DECISION":
+      return {
+        summary: `${m.by === "llm" ? "LLM" : "Rules"} ${m.decision === "fund" ? `proposed ${terms(m.amount, m.sharePct, m.cap)}` : "rejected"}${
+          m.clamped.length ? `, ${m.clamped.length} clamped by code` : ""
+        }`,
+        detail: m.reason,
+      };
+    case "OFFER":
+      return { summary: `Round ${m.round}: ${terms(m.amount, m.sharePct, m.cap)}` };
+    case "COUNTER":
+      return { summary: `Countered with ${tusdc(m.amount)} tUSDC at ${m.sharePct}%` };
+    case "ACCEPTED":
+      return { summary: `Signed ${terms(m.amount, m.sharePct, m.cap)}` };
+    case "REJECTED":
+      return { summary: `Rejected by the ${m.by}`, detail: m.reason };
+    case "PENDING_APPROVAL":
+      return { summary: `${tusdc(m.amount)} tUSDC held above the ${tusdc(m.threshold)} tUSDC threshold`, detail: m.reason };
+    case "APPROVED":
+      return { summary: `Approved by ${m.by}` };
+    case "DEAL_OPENED":
+      return { summary: `Tier ${m.tier}: ${terms(m.amount, m.sharePct, m.cap)}, repaid up to ${tusdc(m.capAmount)} tUSDC` };
+    case "TRANCHE_RELEASED":
+      return { summary: `Tranche ${m.tranche}/${m.of}: ${tusdc(m.amount)} tUSDC to the compute vendor`, detail: m.reason };
+    case "REPAYMENT":
+      return { summary: `${tusdc(m.investorAmount)} tUSDC to the investor, ${tusdc(m.workerAmount)} to the worker` };
+    case "FUNDING_STOPPED":
+      return { summary: "Funding stopped", detail: m.reason };
+    case "DEFAULT_SUSPECTED":
+      return { summary: `Expected ${m.expected}, found ${m.found}`, detail: m.reason };
+    case "DEAL_CLOSED":
+      return { summary: `Closed at ${tusdc(m.totalRepaid)} of ${tusdc(m.capAmount)} tUSDC` };
+  }
+}
+
+export const txIdOf = (m: Decision): string | undefined => ("txId" in m ? m.txId : undefined);
+export const offerIdOf = (m: Decision): string | undefined => ("offerId" in m ? m.offerId : undefined);
+
+export function dealStatus(deal: Deal): { label: string; tone: Tone } {
+  if (deal.closed) return { label: "Repaid", tone: "good" };
+  if (deal.stopped) return { label: "Stopped", tone: "bad" };
+  if (deal.pendingApproval && !deal.approved) return { label: "Pending approval", tone: "warn" };
+  return { label: "Open", tone: "accent" };
+}

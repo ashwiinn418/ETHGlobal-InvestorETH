@@ -19,7 +19,5 @@ export const offerTtlMs = positive("OFFER_TTL_MINUTES") * 60_000;
 // Most the investor will pay for one audit, whatever the auditor asks.
 export const MAX_AUDIT_PRICE = 50_000;
 
-// Tranche 1 is paid on signing; tranche 2 only once revenue grows by the milestone.
-export const TRANCHE_SHARES = [0.4, 0.6];
 export const milestoneGrowth = positive("MILESTONE_GROWTH_PCT") / 100;
 export const stopDrop = positive("STOP_DROP_PCT") / 100;

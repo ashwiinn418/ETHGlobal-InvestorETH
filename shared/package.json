@@ -3,7 +3,11 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./deals": "./src/deals.ts",
+    "./records": "./src/records.ts",
+    "./scoring": "./src/scoring.ts",
+    "./types": "./src/types.ts"
   },
   "scripts": {
     "test": "tsx --test src/*.test.ts"

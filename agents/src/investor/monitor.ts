@@ -1,4 +1,5 @@
 import {
+  type Deal,
   type DecisionMessage,
   LedgerEntry,
   agentTextKeys,
@@ -12,9 +13,10 @@ import {
   resolveAgent,
   resolveText,
   setFundingStatus,
+  TRANCHE_SHARES,
 } from "@agent-investor/shared";
-import { type Deal, readDeals, serially } from "./book.ts";
-import { TRANCHE_SHARES, milestoneGrowth, stopDrop } from "./config.ts";
+import { readDeals, serially } from "./book.ts";
+import { milestoneGrowth, stopDrop } from "./config.ts";
 import { releaseTranche, stopFunding } from "./fund.ts";
 import { logDecision } from "./log.ts";
 

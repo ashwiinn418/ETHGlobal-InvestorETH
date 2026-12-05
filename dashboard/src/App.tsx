@@ -1,31 +1,30 @@
-import { useEffect, useState } from "react";
+import { Suspense, lazy } from "react";
+import { Route, Routes } from "react-router";
 import Docs from "./Docs.tsx";
+import Landing from "./landing/Landing.tsx";
 
-function useHash() {
-  const [hash, setHash] = useState(window.location.hash);
-  useEffect(() => {
-    const onChange = () => setHash(window.location.hash);
-    window.addEventListener("hashchange", onChange);
-    return () => window.removeEventListener("hashchange", onChange);
-  }, []);
-  return hash;
-}
+const DashboardApp = lazy(() => import("./dashboard/DashboardApp.tsx"));
 
 export default function App() {
-  const hash = useHash();
-
   return (
-    <div className="mx-auto max-w-3xl p-6">
-      <header className="mb-8 flex items-baseline justify-between">
-        <a href="#" className="text-xl font-semibold">
-          Agent Investor
-        </a>
-        <nav className="flex gap-4 text-sm">
-          <a href="#">Dashboard</a>
-          <a href="#docs">Docs</a>
-        </nav>
-      </header>
-      <main>{hash === "#docs" ? <Docs /> : null}</main>
-    </div>
+    <Routes>
+      <Route index element={<Landing />} />
+      <Route
+        path="dashboard/*"
+        element={
+          <Suspense fallback={<div className="min-h-dvh" />}>
+            <DashboardApp />
+          </Suspense>
+        }
+      />
+      <Route
+        path="docs"
+        element={
+          <div className="mx-auto max-w-3xl px-4 py-10 sm:px-6">
+            <Docs />
+          </div>
+        }
+      />
+    </Routes>
   );
 }

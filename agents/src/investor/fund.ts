@@ -1,5 +1,6 @@
 import { TransferTransaction } from "@hiero-ledger/sdk";
 import {
+  type Deal,
   type DecisionMessage,
   type InvestorReply,
   type Offer,
@@ -7,13 +8,14 @@ import {
   deploySplit,
   env,
   getTokenBalance,
+  latestScore,
   readAccounts,
   resolveAgent,
   setFundingStatus,
   setRating,
+  TRANCHE_SHARES,
 } from "@agent-investor/shared";
-import { type Deal, latestScore } from "./book.ts";
-import { TRANCHE_SHARES, guardrails } from "./config.ts";
+import { guardrails } from "./config.ts";
 import { logDecision } from "./log.ts";
 
 const accounts = readAccounts();

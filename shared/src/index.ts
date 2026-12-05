@@ -1,5 +1,6 @@
 export * from "./catalog.ts";
 export * from "./config.ts";
+export * from "./deals.ts";
 export * from "./ens.ts";
 export * from "./env.ts";
 export * from "./hcs.ts";
@@ -8,6 +9,7 @@ export * from "./local.ts";
 export * from "./mirror.ts";
 export * from "./negotiation.ts";
 export * from "./pay.ts";
+export * from "./records.ts";
 export * from "./scoring.ts";
 export * from "./split.ts";
 export * from "./types.ts";

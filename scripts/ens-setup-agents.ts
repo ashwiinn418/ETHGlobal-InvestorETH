@@ -39,6 +39,7 @@ type Agent = {
   ledger: string;
   url?: string;
   paid?: boolean; // the url is an x402 endpoint
+  records?: [key: string, value: string][]; // extra text records for this agent only
 };
 
 const client = await sepoliaClient();
@@ -64,6 +65,7 @@ const agents: Agent[] = [
     description: "Investor agent: funds AI agents' running costs in exchange for a share of their revenue.",
     ledger: topics.decisions,
     url: `http://localhost:${INVESTOR.port}`,
+    records: [[keys.ratingsTopic, topics.ratings]],
   },
   {
     label: "auditor",
@@ -110,6 +112,7 @@ function recordCalls(agent: Agent): Hex[] {
     text(keys.hederaLedger, agent.ledger),
     ...(agent.url ? [text(keys.url, agent.url)] : []),
     ...(agent.url && agent.paid ? [text(keys.x402Endpoint, agent.url)] : []),
+    ...(agent.records ?? []).map(([key, value]) => text(key, value)),
     encodeFunctionData({
       abi: RESOLVER_ABI,
       functionName: "setData",
@@ -179,12 +182,12 @@ for (const agent of agents) {
 for (const group of Object.keys(resolvers) as Agent["group"][]) {
   const calls = agents.filter((a) => a.group === group).flatMap(recordCalls);
   if (group === "core") {
+    // The dashboard discovers everything from the root name, starting with this list of agent labels.
+    const rootText = (key: string, value: string) =>
+      encodeFunctionData({ abi: RESOLVER_ABI, functionName: "setText", args: [dnsEncode(root), key, value] });
     calls.push(
-      encodeFunctionData({
-        abi: RESOLVER_ABI,
-        functionName: "setText",
-        args: [dnsEncode(root), keys.description, "AI agents that earn on Hedera, audited and funded by an investor agent."],
-      }),
+      rootText(keys.description, "AI agents that earn on Hedera, audited and funded by an investor agent."),
+      rootText(keys.agents, agents.map((a) => a.label).join(",")),
     );
   }
   await confirm(

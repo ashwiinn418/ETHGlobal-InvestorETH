@@ -99,6 +99,10 @@ export default function Docs() {
           <li>
             <code>agentvc.funding.status</code> and <code>agentvc.rating</code>: written by the investor on worker names.
           </li>
+          <li>
+            <code>agentvc.agents</code> on <code>agentvc.eth</code>: the labels of every agent subname, and{" "}
+            <code>agentvc.hedera.ratings</code> on the investor: its ratings topic. The dashboard needs nothing else.
+          </li>
         </ul>
         <p>
           The investor's write access is limited in the resolver contract, not by convention. Worker names use their
@@ -234,6 +238,19 @@ export default function Docs() {
           <code>REPAYMENT</code>, <code>FUNDING_STOPPED</code>, <code>DEAL_CLOSED</code>, …). The investor keeps no
           private ledger. Each worker's <code>agentvc.funding.status</code> shows its deal: funded with tier, share,
           cap and tranche; stopped; or repaid.
+        </p>
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="font-semibold">Dashboard</h2>
+        <p>
+          The dashboard is read-only and holds no keys. Its only settings are <code>VITE_ENS_ROOT_NAME</code>, a
+          public <code>VITE_SEPOLIA_RPC_URL</code> and <code>VITE_MIRROR_NODE_URL</code>. From the root name it reads
+          the agent list, then each agent's records; the investor's ledger record gives the decisions topic, and the
+          tUSDC token comes from its <code>payment-preference</code> record. Topics are read from the mirror node,
+          checked against the same schemas the agents use, and deals are rebuilt with the investor's own{" "}
+          <code>dealsFrom</code>. It polls every 10 seconds while the tab is visible and only fetches messages newer
+          than the last one it has.
         </p>
       </section>
     </article>

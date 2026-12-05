@@ -6,6 +6,9 @@ export const TIERS = {
   A: { minScore: 75, revenuePeriods: 2, shareMin: 10, shareMax: 15, cap: 1.3 },
   B: { minScore: 50, revenuePeriods: 1, shareMin: 15, shareMax: 20, cap: 1.5 },
 } as const;
+
+// Tranche 1 is paid on signing; tranche 2 only once revenue grows by the milestone.
+export const TRANCHE_SHARES = [0.4, 0.6];
 export type Tier = keyof typeof TIERS | "REJECT";
 
 const REASON_MAX_CHARS = 280;
