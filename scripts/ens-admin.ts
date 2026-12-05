@@ -19,6 +19,7 @@ export const ALL_ROLES = 0x11111111111111111111111111111111111111111111111111111
 export const REGISTRY_ABI = parseAbi([
   "function register(string label, address owner, address registry, address resolver, uint256 roleBitmap, uint64 expiry) returns (uint256)",
   "function setSubregistry(uint256 anyId, address registry)",
+  "function setResolver(uint256 anyId, address resolver)",
   "function setParent(address parent, string label)",
   "function getParent() view returns (address, string)",
   "function getSubregistry(string label) view returns (address)",

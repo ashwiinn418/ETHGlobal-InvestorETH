@@ -3,7 +3,19 @@ import { z } from "zod";
 import { HTTPFacilitatorClient } from "@x402/core/server";
 import { paymentMiddleware, x402ResourceServer } from "@x402/express";
 import { ExactHederaScheme } from "@x402/hedera/exact/server";
-import { WORKERS, type WorkerName, clientFor, env, network, readAccounts, readTopics } from "@agent-investor/shared";
+import {
+  WORKERS,
+  type WorkerName,
+  agentTextKeys,
+  clientFor,
+  ensRootName,
+  env,
+  network,
+  readAccounts,
+  readTopics,
+  resolveText,
+} from "@agent-investor/shared";
+import { creditLine } from "./credit.ts";
 import { recordSale } from "./ledger.ts";
 import { SERVICES } from "./services.ts";
 
@@ -20,6 +32,19 @@ const topicId = readTopics().ledgers[spec.account];
 const tokenId = env("USDC_TOKEN_ID");
 const client = clientFor(worker);
 const Body = z.object({ [spec.input]: z.string().min(1).max(4000) });
+const ensName = `${name}.${ensRootName()}`;
+const drawCredit = creditLine(ensName, topicId);
+
+// Revenue goes wherever the worker's own ENS payTo record says (a revenue-split contract once funded),
+// or to its own account when the record is empty. Cached briefly so a 402 and its paid retry agree.
+const PAY_TO_CACHE_MS = 30_000;
+let payTo = { value: worker.id, readAt: 0 };
+async function currentPayTo(): Promise<string> {
+  if (Date.now() - payTo.readAt > PAY_TO_CACHE_MS) {
+    payTo = { value: (await resolveText(ensName, agentTextKeys().payTo)) || worker.id, readAt: Date.now() };
+  }
+  return payTo.value;
+}
 
 const resourceServer = new x402ResourceServer(
   new HTTPFacilitatorClient({ url: env("X402_FACILITATOR_URL") }),
@@ -38,7 +63,7 @@ const resourceServer = new x402ResourceServer(
       cost: spec.cost,
       payer: result.payer,
       revenueTxId: result.transaction,
-    });
+    }, drawCredit);
   });
 
 const app = express();
@@ -50,7 +75,7 @@ app.use(
         accepts: {
           scheme: "exact",
           network,
-          payTo: worker.id,
+          payTo: currentPayTo,
           price: { amount: String(spec.price), asset: tokenId },
         },
         description: `${name} AI service`,

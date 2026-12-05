@@ -7,6 +7,7 @@ import {
   RESOLVER_ABI,
   ROLE_SET_TEXT,
   WORKERS,
+  type WorkerName,
   type KeyPair,
   agentTextKeys,
   dnsEncode,
@@ -22,13 +23,18 @@ import {
 } from "@agent-investor/shared";
 import { REGISTRY_ABI, confirm, ensureResolver, ensureUserRegistry } from "./ens-admin.ts";
 
-const INVESTOR_MIN_BALANCE = parseEther("0.002");
-const INVESTOR_TOP_UP = parseEther("0.005");
+// Agents that write ENS records pay their own Sepolia gas: the investor (status, rating), workers (payTo).
+const MIN_GAS_BALANCE = parseEther("0.002");
+const GAS_TOP_UP = parseEther("0.005");
+
+// Setter grants on a resolver cover every name it serves, so each worker gets its own resolver:
+// a worker's payTo grant then reaches only its own name. Version 1 was the shared worker resolver.
+const RESOLVER_VERSIONS: Record<WorkerName, bigint> = { researchbot: 1n, signalbot: 2n, rentdata: 3n };
 
 type Agent = {
   label: string;
   account: KeyPair;
-  group: "core" | "workers";
+  group: "core" | WorkerName;
   description: string;
   ledger: string;
   url?: string;
@@ -71,7 +77,7 @@ const agents: Agent[] = [
   ...Object.entries(WORKERS).map(([name, spec]) => ({
     label: name,
     account: accounts[spec.account],
-    group: "workers" as const,
+    group: name as WorkerName,
     description: `${DESCRIPTIONS[name as keyof typeof DESCRIPTIONS]} Paid per call via x402 in tUSDC on Hedera.`,
     ledger: topics.ledgers[spec.account],
     url: `http://localhost:${spec.port}${spec.path}`,
@@ -124,11 +130,10 @@ if ((await client.readContract({ address: ethRegistry, abi: REGISTRY_ABI, functi
   throw new Error(`${root} is not owned by ${owner}; run ens-register first`);
 }
 
-const resolvers: Record<Agent["group"], Address> = {
-  core: await client.getEnsResolver({ name: root }),
-  // A separate resolver for worker names, so setter grants on it cannot reach the investor or auditor names.
-  workers: await ensureResolver(wallet, "worker resolver", 1n),
-};
+const resolvers = { core: await client.getEnsResolver({ name: root }) } as Record<Agent["group"], Address>;
+for (const name of Object.keys(WORKERS) as WorkerName[]) {
+  resolvers[name] = await ensureResolver(wallet, `${name} resolver`, RESOLVER_VERSIONS[name]);
+}
 
 const userRegistry = await ensureUserRegistry(wallet, `subname registry for ${root}`, namehash(root));
 const registry = { address: userRegistry, abi: REGISTRY_ABI } as const;
@@ -161,7 +166,17 @@ for (const agent of agents) {
   );
 }
 
-for (const group of ["core", "workers"] as const) {
+for (const agent of agents) {
+  const resolver = await client.readContract({ ...registry, functionName: "getResolver", args: [agent.label] });
+  if (resolver === resolvers[agent.group]) continue;
+  const tokenId = await client.readContract({ ...registry, functionName: "getTokenId", args: [BigInt(labelhash(agent.label))] });
+  await confirm(
+    `point ${agent.label}.${root} at its resolver ${resolvers[agent.group]}`,
+    await wallet.writeContract({ ...registry, functionName: "setResolver", args: [tokenId, resolvers[agent.group]] }),
+  );
+}
+
+for (const group of Object.keys(resolvers) as Agent["group"][]) {
   const calls = agents.filter((a) => a.group === group).flatMap(recordCalls);
   if (group === "core") {
     calls.push(
@@ -178,32 +193,43 @@ for (const group of ["core", "workers"] as const) {
   );
 }
 
-const investor = evmAddress(accounts.investor.key);
-for (const key of [keys.fundingStatus, keys.rating]) {
+async function grantText(resolver: Address, key: string, account: Address, who: string): Promise<void> {
   const resource = BigInt(keccak256(toHex(key)));
   const granted = await client.readContract({
-    address: resolvers.workers,
+    address: resolver,
     abi: RESOLVER_ABI,
     functionName: "hasRoles",
-    args: [resource, ROLE_SET_TEXT, investor],
+    args: [resource, ROLE_SET_TEXT, account],
   });
-  if (granted) continue;
+  if (granted) return;
   const setter = encodeFunctionData({ abi: RESOLVER_ABI, functionName: "setText", args: ["0x", key, ""] });
   await confirm(
-    `let investor set "${key}" on worker names`,
-    await wallet.writeContract({ address: resolvers.workers, abi: RESOLVER_ABI, functionName: "grantSetterRoles", args: [setter, investor] }),
+    `let ${who} set "${key}" on ${resolver}`,
+    await wallet.writeContract({ address: resolver, abi: RESOLVER_ABI, functionName: "grantSetterRoles", args: [setter, account] }),
   );
 }
 
-const investorBalance = await client.getBalance({ address: investor });
-if (investorBalance < INVESTOR_MIN_BALANCE) {
-  await confirm(`send ${formatEther(INVESTOR_TOP_UP)} ETH to investor`, await wallet.sendTransaction({ to: investor, value: INVESTOR_TOP_UP }));
+async function topUpGas(address: Address, who: string): Promise<void> {
+  if ((await client.getBalance({ address })) >= MIN_GAS_BALANCE) return;
+  await confirm(`send ${formatEther(GAS_TOP_UP)} ETH to ${who}`, await wallet.sendTransaction({ to: address, value: GAS_TOP_UP }));
 }
+
+const investor = evmAddress(accounts.investor.key);
+for (const agent of agents.filter((a) => a.group !== "core")) {
+  const resolver = resolvers[agent.group];
+  await grantText(resolver, keys.fundingStatus, investor, "investor");
+  await grantText(resolver, keys.rating, investor, "investor");
+  await grantText(resolver, keys.payTo, evmAddress(agent.account.key), agent.label);
+  await topUpGas(evmAddress(agent.account.key), agent.label);
+}
+await topUpGas(investor, "investor");
 
 console.log("\nAgents");
 for (const agent of agents) {
   console.log(`  ${`${agent.label}.${root}`.padEnd(24)} owner ${etherscanAddress(evmAddress(agent.account.key))}`);
 }
 console.log(`  core resolver    ${etherscanAddress(resolvers.core)}`);
-console.log(`  worker resolver  ${etherscanAddress(resolvers.workers)}`);
+for (const name of Object.keys(WORKERS) as WorkerName[]) {
+  console.log(`  ${`${name} resolver`.padEnd(16)} ${etherscanAddress(resolvers[name])}`);
+}
 console.log(`  subname registry ${etherscanAddress(userRegistry)}`);

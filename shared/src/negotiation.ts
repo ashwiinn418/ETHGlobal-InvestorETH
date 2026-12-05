@@ -22,7 +22,8 @@ export const InvestorReply = z.discriminatedUnion("status", [
   z.object({ status: z.literal("OFFER"), offer: Offer }),
   z.object({ status: z.literal("REJECTED"), reason: z.string() }),
   z.object({ status: z.literal("PENDING_APPROVAL"), reason: z.string() }),
-  z.object({ status: z.literal("ACCEPTED"), offer: Offer }),
+  z.object({ status: z.literal("ACCEPTED"), offer: Offer, splitContract: z.string() }),
+  z.object({ status: z.literal("FUNDED"), offerId: z.string(), tranche: z.number().int(), txId: z.string() }),
 ]);
 export type InvestorReply = z.infer<typeof InvestorReply>;
 
@@ -33,6 +34,9 @@ export const WorkerReply = z.discriminatedUnion("action", [
   z.object({ action: z.literal("REJECT"), offerId: z.string(), reason: z.string() }),
 ]);
 export type WorkerReply = z.infer<typeof WorkerReply>;
+
+// After ACCEPTED the worker points its payTo at the split contract, then tells the investor.
+export const DealReady = z.object({ offerId: z.string() });
 
 // Share and cap go in as basis points so the hash is the same however the numbers are formatted.
 export function offerHash(offer: Offer): Hex {

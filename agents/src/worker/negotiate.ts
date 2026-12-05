@@ -7,11 +7,13 @@ import {
   WORKERS,
   type WorkerName,
   type WorkerReply,
+  agentTextKeys,
   ensRootName,
   evmKey,
   offerHash,
   readAccounts,
   resolveAgent,
+  writeText,
 } from "@agent-investor/shared";
 
 // An offer is close enough to counter if it reaches 80% of the minimum amount and is within 2 points of the max share.
@@ -57,14 +59,16 @@ async function post(url: string, body: object): Promise<InvestorReply> {
   return InvestorReply.parse(await res.json());
 }
 
-// Pitches the investor found by ENS name, then answers its offers until the deal is done or off.
+// Pitches the investor found by ENS name and answers its offers. Once a deal is signed, the worker points its own
+// ENS payTo record at the deal's split contract (its server takes payTo from there) and tells the investor.
 export async function negotiate(name: WorkerName): Promise<InvestorReply> {
   const spec = WORKERS[name];
   const root = ensRootName();
   const ensName = `${name}.${root}`;
   const investor = await resolveAgent(`investor.${root}`);
   if (!investor.url) throw new Error(`${investor.name} has no url record`);
-  const signer = privateKeyToAccount(evmKey(readAccounts()[spec.account].key));
+  const workerKey = readAccounts()[spec.account].key;
+  const signer = privateKeyToAccount(evmKey(workerKey));
 
   console.log(`${ensName} pitches ${investor.name} for ${tusdc(spec.pitch.requestedAmount)}`);
   let reply = await post(`${investor.url}/pitch`, { ensName, requestedAmount: spec.pitch.requestedAmount });
@@ -78,5 +82,10 @@ export async function negotiate(name: WorkerName): Promise<InvestorReply> {
         : { ...answer, offerId: offer.offerId };
     reply = await post(`${investor.url}/respond`, message);
   }
-  return reply;
+  if (reply.status !== "ACCEPTED") return reply;
+
+  console.log(`  deal signed; revenue split contract ${reply.splitContract}`);
+  await writeText(workerKey, ensName, agentTextKeys().payTo, reply.splitContract);
+  console.log(`  set ${agentTextKeys().payTo} = ${reply.splitContract} on ${ensName}`);
+  return post(`${investor.url}/deals/ready`, { offerId: reply.offer.offerId });
 }

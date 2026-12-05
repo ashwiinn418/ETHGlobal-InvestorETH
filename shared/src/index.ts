@@ -9,4 +9,5 @@ export * from "./mirror.ts";
 export * from "./negotiation.ts";
 export * from "./pay.ts";
 export * from "./scoring.ts";
+export * from "./split.ts";
 export * from "./types.ts";

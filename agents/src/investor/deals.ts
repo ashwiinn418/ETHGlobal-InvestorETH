@@ -11,6 +11,7 @@ import {
   TIERS,
   type Tier,
   type WorkerReply,
+  agentTextKeys,
   ensRootName,
   env,
   getTokenBalance,
@@ -22,20 +23,22 @@ import {
   readAccounts,
   readTopic,
   resolveAgent,
+  resolveText,
   score,
   setRating,
   termLimits,
   tierFor,
 } from "@agent-investor/shared";
+import { readDeals, serially } from "./book.ts";
 import { MAX_AUDIT_PRICE, guardrails, offerTtlMs } from "./config.ts";
 import { decide } from "./decide.ts";
+import { openDeal, releaseTranche } from "./fund.ts";
 import { logDecision, logRating } from "./log.ts";
 
 type Terms = { amount: number; sharePct: number; cap: number };
 
 const investor = readAccounts().investor;
-const openOffers = new Map<string, { offer: Offer; limits: Limits }>();
-const tusdc = (units: number) => `${units / 1_000_000} tUSDC`;
+const openOffers = new Map<string, { offer: Offer; limits: Limits; tier: "A" | "B" }>();
 
 async function reject(ensName: string, reason: string, offerId?: string): Promise<InvestorReply> {
   await logDecision({ type: "REJECTED", ensName, by: "investor", offerId, reason });
@@ -47,12 +50,8 @@ async function rate(ensName: string, points: number, tier: Tier, flags: string[]
   await setRating(ensName, `${tier} ${points}/100`);
 }
 
-async function makeOffer(ensName: string, round: number, terms: Terms, limits: Limits): Promise<InvestorReply> {
-  if (terms.amount > guardrails.approvalThreshold) {
-    const reason = `${tusdc(terms.amount)} is above the ${tusdc(guardrails.approvalThreshold)} approval threshold`;
-    await logDecision({ type: "PENDING_APPROVAL", ensName, amount: terms.amount, threshold: guardrails.approvalThreshold, reason });
-    return { status: "PENDING_APPROVAL", reason };
-  }
+// Offers above APPROVAL_THRESHOLD are still made; the guardrail holds the money, before any transfer.
+async function makeOffer(ensName: string, round: number, terms: Terms, limits: Limits, tier: "A" | "B"): Promise<InvestorReply> {
   const offer = Offer.parse({
     offerId: randomUUID(),
     ensName,
@@ -60,7 +59,7 @@ async function makeOffer(ensName: string, round: number, terms: Terms, limits: L
     ...terms,
     expiresAt: new Date(Date.now() + offerTtlMs).toISOString(),
   });
-  openOffers.set(offer.offerId, { offer, limits });
+  openOffers.set(offer.offerId, { offer, limits, tier });
   await logDecision({ type: "OFFER", ...offer });
   return { status: "OFFER", offer };
 }
@@ -78,6 +77,10 @@ export async function handlePitch(pitch: Pitch): Promise<InvestorReply> {
   const ensName = agent.name;
   if (!agent.hederaLedger) throw new Error(`${ensName} has no ledger topic record`);
   await logDecision({ type: "PITCH_RECEIVED", ensName, requestedAmount: pitch.requestedAmount });
+
+  // One deal per agent until it is repaid: a second split contract would take over the payTo of the first.
+  const open = (await readDeals()).deals.find((d) => d.ensName === ensName && !d.closed);
+  if (open) return reject(ensName, `${ensName} already has an open deal (${open.offerId}, split ${open.contractId}) until it is repaid`);
 
   const audit = await paidAudit(ensName);
   const entries = (await readTopic(agent.hederaLedger)).flatMap((m) => {
@@ -114,7 +117,7 @@ export async function handlePitch(pitch: Pitch): Promise<InvestorReply> {
   const terms = await decide({ tier, score: points, requestedAmount: pitch.requestedAmount, metrics, audit, limits });
   await logDecision({ type: "DECISION", ensName, by: "llm", ...terms });
   if (terms.decision === "reject") return reject(ensName, terms.reason);
-  return makeOffer(ensName, 1, terms, limits);
+  return makeOffer(ensName, 1, terms, limits, tier);
 }
 
 // Returns null for an offer that is unknown or already answered.
@@ -122,7 +125,7 @@ export async function handleReply(reply: WorkerReply): Promise<InvestorReply | n
   const open = openOffers.get(reply.offerId);
   if (!open) return null;
   openOffers.delete(reply.offerId);
-  const { offer, limits } = open;
+  const { offer, limits, tier } = open;
   const { ensName, offerId } = offer;
 
   if (Date.parse(offer.expiresAt) < Date.now()) return reject(ensName, "Offer expired", offerId);
@@ -140,7 +143,7 @@ export async function handleReply(reply: WorkerReply): Promise<InvestorReply | n
         sharePct: Math.min(limits.shareMax, Math.max(limits.shareMin, reply.sharePct)),
         cap: offer.cap,
       };
-      return makeOffer(ensName, offer.round + 1, terms, limits);
+      return makeOffer(ensName, offer.round + 1, terms, limits, tier);
     }
 
     case "ACCEPT": {
@@ -150,7 +153,22 @@ export async function handleReply(reply: WorkerReply): Promise<InvestorReply | n
       if (!valid) return reject(ensName, `Signature does not match the address in ${ensName}'s ENS record`, offerId);
       const { amount, sharePct, cap } = offer;
       await logDecision({ type: "ACCEPTED", ensName, offerId, amount, sharePct, cap, signer, signature });
-      return { status: "ACCEPTED", offer };
+      const splitContract = await serially(() => openDeal(offer, tier));
+      return { status: "ACCEPTED", offer, splitContract };
     }
   }
+}
+
+// The worker says its payTo now points at the split contract; tranche 1 goes out once ENS confirms it.
+export function handleReady(offerId: string): Promise<InvestorReply | null> {
+  return serially(async () => {
+    const { deals, messages } = await readDeals();
+    const deal = deals.find((d) => d.offerId === offerId);
+    if (!deal || deal.tranches.length || deal.stopped) return null;
+    const payTo = await resolveText(deal.ensName, agentTextKeys().payTo);
+    if (payTo !== deal.contractId) {
+      return { status: "REJECTED", reason: `${deal.ensName}'s payTo record is "${payTo}", not ${deal.contractId}` };
+    }
+    return releaseTranche(deal, messages, "Deal signed and revenue now flows to the split contract");
+  });
 }

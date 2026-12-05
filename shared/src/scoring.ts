@@ -31,18 +31,17 @@ const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
 const round2 = (x: number) => Math.round(x * 100) / 100;
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 
-// Only complete periods count; the current one is still filling up. Empty periods inside the window count as zero.
+// Only complete periods count; the current one is still filling up. Periods with no ledger activity are skipped,
+// as the monitor does: demo periods last minutes and agents trade in bursts, so a gap is not a slump.
 export function ledgerMetrics(entries: LedgerEntry[], currentPeriod: number): Metrics {
-  const complete = entries.filter((e) => e.period < currentPeriod);
-  if (!complete.length) return { periods: [], revenue: 0, cost: 0, margin: 0, growth: 0, avgRevenue: 0 };
-
-  const last = Math.max(...complete.map((e) => e.period));
-  const first = Math.max(Math.min(...complete.map((e) => e.period)), last - RULES.maxHistoryPeriods + 1);
-  const periods = Array.from({ length: last - first + 1 }, (_, i) => ({ period: first + i, revenue: 0, cost: 0 }));
-  for (const e of complete) {
-    const totals = periods[e.period - first];
-    if (totals) totals[e.type === "revenue" ? "revenue" : "cost"] += e.amount;
+  const byPeriod = new Map<number, PeriodTotals>();
+  for (const e of entries.filter((entry) => entry.period < currentPeriod)) {
+    const totals = byPeriod.get(e.period) ?? { period: e.period, revenue: 0, cost: 0 };
+    totals[e.type === "revenue" ? "revenue" : "cost"] += e.amount;
+    byPeriod.set(e.period, totals);
   }
+  const periods = [...byPeriod.values()].sort((a, b) => a.period - b.period).slice(-RULES.maxHistoryPeriods);
+  if (!periods.length) return { periods: [], revenue: 0, cost: 0, margin: 0, growth: 0, avgRevenue: 0 };
 
   const revenue = periods.reduce((sum, p) => sum + p.revenue, 0);
   const cost = periods.reduce((sum, p) => sum + p.cost, 0);

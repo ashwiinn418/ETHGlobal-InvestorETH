@@ -8,6 +8,8 @@ export const LedgerEntry = z.object({
   txId: z.string(),
   ts: z.string(),
   period: z.number().int(),
+  // Set on costs the compute vendor covered from an investor's prepaid credit; txId is then the tranche transfer.
+  paidBy: z.literal("investor credit").optional(),
 });
 export type LedgerEntry = z.infer<typeof LedgerEntry>;
 
@@ -47,6 +49,7 @@ export type AuditReport = z.infer<typeof AuditReport>;
 
 const Base = { ensName: z.string(), ts: z.string() };
 const Terms = { amount: z.number().int(), sharePct: z.number(), cap: z.number() };
+const Deal = { ...Base, offerId: z.string() };
 
 // Messages the investor posts to its decisions topic, one per negotiation step.
 export const DecisionMessage = z.discriminatedUnion("type", [
@@ -77,7 +80,46 @@ export const DecisionMessage = z.discriminatedUnion("type", [
   z.object({ type: z.literal("COUNTER"), ...Base, offerId: z.string(), amount: z.number().int(), sharePct: z.number() }),
   z.object({ type: z.literal("ACCEPTED"), ...Base, offerId: z.string(), ...Terms, signer: z.string(), signature: z.string() }),
   z.object({ type: z.literal("REJECTED"), ...Base, by: z.enum(["investor", "worker"]), offerId: z.string().optional(), reason: z.string() }),
-  z.object({ type: z.literal("PENDING_APPROVAL"), ...Base, amount: z.number().int(), threshold: z.number().int(), reason: z.string() }),
+  z.object({
+    type: z.literal("PENDING_APPROVAL"),
+    ...Base,
+    offerId: z.string().optional(),
+    amount: z.number().int(),
+    threshold: z.number().int(),
+    reason: z.string(),
+  }),
+  z.object({ type: z.literal("APPROVED"), ...Deal, by: z.string() }),
+  z.object({
+    type: z.literal("DEAL_OPENED"),
+    ...Deal,
+    tier: z.enum(["A", "B"]),
+    ...Terms,
+    capAmount: z.number().int(),
+    contractId: z.string(),
+    txId: z.string(),
+  }),
+  z.object({
+    type: z.literal("TRANCHE_RELEASED"),
+    ...Deal,
+    tranche: z.number().int(),
+    of: z.number().int(),
+    amount: z.number().int(),
+    to: z.string(),
+    txId: z.string(),
+    reason: z.string(),
+  }),
+  z.object({
+    type: z.literal("REPAYMENT"),
+    ...Deal,
+    contractId: z.string(),
+    investorAmount: z.number().int(),
+    workerAmount: z.number().int(),
+    totalRepaid: z.number().int(),
+    txId: z.string(),
+  }),
+  z.object({ type: z.literal("FUNDING_STOPPED"), ...Deal, reason: z.string() }),
+  z.object({ type: z.literal("DEFAULT_SUSPECTED"), ...Deal, expected: z.string(), found: z.string(), reason: z.string() }),
+  z.object({ type: z.literal("DEAL_CLOSED"), ...Deal, totalRepaid: z.number().int(), capAmount: z.number().int() }),
 ]);
 export type DecisionMessage = z.infer<typeof DecisionMessage>;
 

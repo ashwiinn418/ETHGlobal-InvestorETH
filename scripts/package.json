@@ -11,7 +11,10 @@
     "ens-setup-agents": "tsx ens-setup-agents.ts",
     "ens-whois": "tsx ens-whois.ts",
     "fund-investor": "tsx fund-investor.ts",
-    "demo-pitches": "tsx demo-pitches.ts"
+    "demo-pitches": "tsx demo-pitches.ts",
+    "deploy-split": "tsx deploy-split.ts",
+    "seed-period": "tsx seed-period.ts",
+    "approve": "tsx approve.ts"
   },
   "dependencies": {
     "@agent-investor/agents": "workspace:*",

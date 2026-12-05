@@ -1,6 +1,10 @@
 import express, { type Response } from "express";
-import { INVESTOR, Pitch, WorkerReply, readAccounts } from "@agent-investor/shared";
-import { handlePitch, handleReply } from "./deals.ts";
+import { DealReady, INVESTOR, Pitch, WorkerReply, periodMs, readAccounts } from "@agent-investor/shared";
+import { handlePitch, handleReady, handleReply } from "./deals.ts";
+import { monitorOnce } from "./monitor.ts";
+
+// The monitor runs just after each period ends, once the mirror node has the period's last ledger entries.
+const MONITOR_DELAY_MS = 30_000;
 
 const app = express();
 app.use(express.json());
@@ -34,7 +38,27 @@ app.post("/respond", async (req, res) => {
   await answer(res, () => handleReply(reply.data));
 });
 
+app.post("/deals/ready", async (req, res) => {
+  const ready = DealReady.safeParse(req.body);
+  if (!ready.success) {
+    res.status(400).json({ error: "Expected { offerId }" });
+    return;
+  }
+  await answer(res, () => handleReady(ready.data.offerId));
+});
+
+async function monitor(): Promise<void> {
+  console.log(`monitor: ${new Date().toISOString()}`);
+  try {
+    await monitorOnce();
+  } catch (error) {
+    console.error(`monitor: ${(error as Error).message}`);
+  }
+  setTimeout(monitor, periodMs - (Date.now() % periodMs) + MONITOR_DELAY_MS);
+}
+
 app.listen(INVESTOR.port, (error) => {
   if (error) throw error;
   console.log(`investor (${readAccounts().investor.id}) listening on http://localhost:${INVESTOR.port}`);
+  void monitor();
 });

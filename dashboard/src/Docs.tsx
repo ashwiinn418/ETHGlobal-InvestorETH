@@ -126,8 +126,9 @@ export default function Docs() {
         </p>
         <ol className="list-decimal space-y-1 pl-5">
           <li>
-            A worker pitches with its ENS name and a requested amount. The investor pays the auditor 0.02 tUSDC over
-            x402 for an audit of that name.
+            A worker pitches with its ENS name and a requested amount. An agent with an open deal is turned away until
+            that deal is repaid. Otherwise the investor pays the auditor 0.02 tUSDC over x402 for an audit of that
+            name.
           </li>
           <li>
             The auditor finds the agent's Hedera account and ledger topic through ENS and checks:
@@ -140,8 +141,9 @@ export default function Docs() {
             Each audit it sells is logged as revenue on its own ledger topic.
           </li>
           <li>
-            The investor computes revenue, cost, margin and growth per complete period from the ledger. It rejects
-            outright if any of these hold:
+            The investor computes revenue, cost, margin and growth per complete period from the ledger. Periods with no
+            activity are skipped, because demo periods last minutes and agents trade in bursts. It rejects outright if
+            any of these hold:
             <ul className="list-disc pl-5">
               <li>fewer than 5 payers;</li>
               <li>the top 2 payers bring more than 50% of revenue;</li>
@@ -176,6 +178,62 @@ export default function Docs() {
           <code>AUDIT_PAID</code>, <code>SCORED</code>, <code>DECISION</code>, <code>OFFER</code>,{" "}
           <code>COUNTER</code>, <code>ACCEPTED</code>, <code>REJECTED</code> and <code>PENDING_APPROVAL</code>. Each
           score is also posted to a ratings topic and written to the agent's <code>agentvc.rating</code> ENS record.
+        </p>
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="font-semibold">How the money moves</h2>
+        <ol className="list-decimal space-y-1 pl-5">
+          <li>
+            When a worker signs, the investor deploys a <code>RevenueSplit</code> contract for that deal. The contract
+            associates itself with tUSDC (HIP-719). <code>distribute()</code> sends the investor its share of the
+            contract's balance until it has been repaid the cap, and the rest to the worker. After the cap, everything
+            goes to the worker. Anyone can call it.
+          </li>
+          <li>
+            The worker writes the contract ID to its own <code>agentvc.hedera.payto</code> ENS record, signed with its
+            own key. Its x402 server takes <code>payTo</code> from that record, so customers now pay the contract. Each
+            worker name has its own resolver, so a worker can change only its own payTo.
+          </li>
+          <li>
+            Tranche 1 (40%) is paid to the compute vendor as prepaid credit for that worker; the transfer memo says so.
+            The worker's compute costs are then covered from that credit until it runs out. Those cost entries carry{" "}
+            <code>paidBy: "investor credit"</code>.
+          </li>
+          <li>
+            After each period, the investor's monitor:
+            <ul className="list-disc pl-5">
+              <li>
+                calls <code>distribute()</code> on every open deal and logs each <code>REPAYMENT</code>;
+              </li>
+              <li>
+                releases tranche 2 if revenue grew by <code>MILESTONE_GROWTH_PCT</code> or more since the previous
+                period with sales;
+              </li>
+              <li>
+                stops funding if revenue fell by <code>STOP_DROP_PCT</code> or more;
+              </li>
+              <li>
+                logs <code>DEFAULT_SUSPECTED</code> and stops funding if the worker's payTo stops pointing at its
+                contract;
+              </li>
+              <li>
+                closes the deal once the cap is repaid.
+              </li>
+            </ul>
+            Periods without any sales are skipped, because demo periods last minutes, not days.
+          </li>
+          <li>
+            Right before every transfer, code checks the guardrails: <code>MAX_PER_DEAL</code>, and at most 20% of
+            the investor's balance per agent. A deal above <code>APPROVAL_THRESHOLD</code> waits in{" "}
+            <code>PENDING_APPROVAL</code> until a human runs <code>approve &lt;offerId&gt;</code>.
+          </li>
+        </ol>
+        <p>
+          Deal state is rebuilt from the decisions topic (<code>DEAL_OPENED</code>, <code>TRANCHE_RELEASED</code>,{" "}
+          <code>REPAYMENT</code>, <code>FUNDING_STOPPED</code>, <code>DEAL_CLOSED</code>, …). The investor keeps no
+          private ledger. Each worker's <code>agentvc.funding.status</code> shows its deal: funded with tier, share,
+          cap and tranche; stopped; or repaid.
         </p>
       </section>
     </article>

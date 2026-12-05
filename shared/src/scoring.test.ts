@@ -56,14 +56,15 @@ describe("ledgerMetrics", () => {
     assert.ok(Math.abs(m.avgRevenue - 2000 / 3) < 1e-9);
   });
 
-  it("ignores the current period and counts gaps as empty periods", () => {
-    const m = ledgerMetrics([...healthy, entry("revenue", 5000, 14), entry("revenue", 100, 16)], 16);
+  it("ignores the current period and skips periods without activity", () => {
+    const m = ledgerMetrics([...healthy, entry("revenue", 1300, 30), entry("revenue", 100, 31)], 31);
     assert.deepEqual(
       m.periods.map((p) => p.period),
-      [10, 11, 12, 13, 14],
+      [10, 11, 12, 30],
     );
-    assert.equal(m.periods[3]?.revenue, 0);
-    assert.equal(m.revenue, 7000);
+    assert.equal(m.revenue, 3300);
+    assert.ok(Math.abs(m.growth - (1300 / 950 - 1)) < 1e-9);
+    assert.equal(m.avgRevenue, 3300 / 4);
   });
 
   it("is empty without complete periods", () => {

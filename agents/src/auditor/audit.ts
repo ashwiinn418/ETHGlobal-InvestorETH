@@ -25,7 +25,13 @@ export async function audit(ensName: string): Promise<AuditReport> {
   if (!account || !ledgerTopic) throw new Error(`${ensName} has no ${keys.hederaAccount} or ${keys.hederaLedger} record`);
 
   const tokenId = env("USDC_TOKEN_ID");
-  const [messages, transfers] = await Promise.all([readTopic(ledgerTopic), getTokenTransfers(account, tokenId)]);
+  // Once funded, a worker's revenue is paid to its revenue-split contract (its ENS payTo) instead of its account.
+  const receivers = [account, ...(profile.payTo ? [profile.payTo] : [])];
+  const [messages, ...received] = await Promise.all([
+    readTopic(ledgerTopic),
+    ...receivers.map((id) => getTokenTransfers(id, tokenId)),
+  ]);
+  const transfers = received.flat();
   const parsed = messages.map((m) => LedgerEntry.safeParse(m.payload));
   const revenue = parsed.flatMap((p) => (p.success && p.data.type === "revenue" ? [p.data] : []));
   const malformed = parsed.filter((p) => !p.success).length;

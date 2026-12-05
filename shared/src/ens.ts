@@ -62,6 +62,7 @@ export function agentTextKeys() {
     x402Endpoint: "agent-endpoint[x402]", // ENSIP-26
     hederaAccount: `${project}.hedera.account`,
     hederaLedger: `${project}.hedera.ledger`,
+    payTo: `${project}.hedera.payto`, // set by the worker itself when its revenue goes to a split contract
     fundingStatus: `${project}.funding.status`,
     rating: `${project}.rating`,
   };
@@ -158,17 +159,23 @@ export type AgentProfile = {
   x402Endpoint: string | null;
   hederaAccount: string | null;
   hederaLedger: string | null;
+  payTo: string | null;
   fundingStatus: string | null;
   rating: string | null;
   paymentPreference: string[];
 };
+
+export async function resolveText(name: string, key: string): Promise<string | null> {
+  const client = await sepoliaClient();
+  return client.getEnsText({ name: normalize(name), key });
+}
 
 export async function resolveAgent(input: string): Promise<AgentProfile> {
   const client = await sepoliaClient();
   const name = normalize(input);
   const keys = agentTextKeys();
   const text = (key: string) => client.getEnsText({ name, key });
-  const [address, description, url, agentContext, x402Endpoint, hederaAccount, hederaLedger, fundingStatus, rating, preference] =
+  const [address, description, url, agentContext, x402Endpoint, hederaAccount, hederaLedger, payTo, fundingStatus, rating, preference] =
     await Promise.all([
       client.getEnsAddress({ name }),
       text(keys.description),
@@ -177,6 +184,7 @@ export async function resolveAgent(input: string): Promise<AgentProfile> {
       text(keys.x402Endpoint),
       text(keys.hederaAccount),
       text(keys.hederaLedger),
+      text(keys.payTo),
       text(keys.fundingStatus),
       text(keys.rating),
       resolveData(name, PAYMENT_PREFERENCE_KEY),
@@ -190,6 +198,7 @@ export async function resolveAgent(input: string): Promise<AgentProfile> {
     x402Endpoint,
     hederaAccount,
     hederaLedger,
+    payTo,
     fundingStatus,
     rating,
     paymentPreference: decodePaymentPreference(preference),
