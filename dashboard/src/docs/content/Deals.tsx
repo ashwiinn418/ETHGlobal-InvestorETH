@@ -1,3 +1,4 @@
+import { agentTextKeysFor } from "@agent-investor/shared/records";
 import { RULES, TIERS, TRANCHE_SHARES } from "@agent-investor/shared/scoring";
 import { config } from "../../data/config.ts";
 import { C, Callout, Cards, CodeBlock, H3, List, Rows, Section, States, Steps, Table } from "../blocks.tsx";
@@ -114,6 +115,8 @@ export function Negotiation() {
           ["researchbot", "2 tUSDC", "0.5", "15%", "yes"],
           ["signalbot", "0.5 tUSDC", "0.05", "20%", "no"],
           ["rentdata", "3 tUSDC", "any", "100%", "no"],
+          ["translatebot", "4 tUSDC", "1", "20%", "yes"],
+          ["tagbot", "4 tUSDC", "1", "20%", "yes"],
         ]}
       />
     </Section>
@@ -191,11 +194,33 @@ export function Guardrails() {
           { label: "Audit price", text: "The investor pays at most 0.05 tUSDC for an audit, whatever the auditor asks.", aside: "max 0.05" },
         ]}
       />
-      <CodeBlock caption="terminal · approve a held deal" code={`pnpm --filter @agent-investor/scripts approve <offerId>`} />
+      <CodeBlock
+        caption="terminal · decide a held deal"
+        code={`pnpm --filter @agent-investor/scripts run approve <offerId> [reason]
+pnpm --filter @agent-investor/scripts run reject <offerId> <reason>`}
+      />
       <p>
-        Approval posts APPROVED to the decisions topic with the investor's key; the monitor releases the tranche at its next
-        run. The dashboard's Approvals page lists held deals with this command ready to copy, but it cannot approve: the
-        browser is read-only.
+        Who may decide is set on ENS, not held by the investor: the investor's <C>{agentTextKeysFor(config.ensRootName).approver}</C>{" "}
+        record names an address, and the root owner sets it on a resolver where the investor has no role. The script signs a
+        plain-text message with <C>APPROVER_PRIVATE_KEY</C> that names the action, offer, agent, amount and reason, and sends
+        it to the investor's <C>POST /approvals</C>.
+      </p>
+      <Steps
+        items={[
+          <>The investor resolves the approver record and checks the signature. A wrong signer is refused and nothing is posted.</>,
+          <>
+            An approval posts APPROVED with the signer and signature, then releases the tranche at once. Before every transfer
+            of a held deal, the signature is checked again against the record.
+          </>,
+          <>
+            A rejection posts APPROVAL_REJECTED and sets the worker's status to <C>approval rejected</C>. The worker sees that on
+            its own name and clears its payTo, so revenue comes back to its account. The agent may pitch again.
+          </>,
+        ]}
+      />
+      <p>
+        The dashboard's Approvals page shows the approver, lists held deals with both commands ready to copy, and checks
+        every decision's signature in the browser. It cannot decide: the browser is read-only.
       </p>
     </Section>
   );

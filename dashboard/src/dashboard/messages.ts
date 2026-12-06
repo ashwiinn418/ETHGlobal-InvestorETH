@@ -2,8 +2,8 @@ import type { Deal } from "@agent-investor/shared/deals";
 import type { Tone } from "../components/Chip.tsx";
 import type { ExplorerLink } from "../components/ExplorerLinks.tsx";
 import type { Decision } from "../data/snapshot.ts";
-import { shortName, tusdc } from "../lib/format.ts";
-import { accountLink, contractLink, messageLink, txLink } from "../lib/links.ts";
+import { shortAddress, shortName, tusdc } from "../lib/format.ts";
+import { accountLink, contractLink, messageLink, sepoliaAddressLink, txLink } from "../lib/links.ts";
 
 export type DecisionType = Decision["type"];
 
@@ -18,6 +18,7 @@ export const TYPE_TONE: Record<DecisionType, Tone> = {
   REJECTED: "bad",
   PENDING_APPROVAL: "warn",
   APPROVED: "good",
+  APPROVAL_REJECTED: "bad",
   DEAL_OPENED: "good",
   TRANCHE_RELEASED: "accent",
   REPAYMENT: "good",
@@ -58,7 +59,9 @@ export function describe(m: Decision): { summary: string; detail?: string } {
     case "PENDING_APPROVAL":
       return { summary: `${tusdc(m.amount)} tUSDC held above the ${tusdc(m.threshold)} tUSDC threshold`, detail: m.reason };
     case "APPROVED":
-      return { summary: `Approved by ${m.by}` };
+      return { summary: `Approved ${tusdc(m.amount)} tUSDC, signed by the approver ${shortAddress(m.signer)}`, detail: m.reason || undefined };
+    case "APPROVAL_REJECTED":
+      return { summary: `Rejected ${tusdc(m.amount)} tUSDC, signed by the approver ${shortAddress(m.signer)}`, detail: m.reason };
     case "DEAL_OPENED":
       return { summary: `Tier ${m.tier}: ${terms(m.amount, m.sharePct, m.cap)}, repaid up to ${tusdc(m.capAmount)} tUSDC` };
     case "TRANCHE_RELEASED":
@@ -82,6 +85,7 @@ export function explorerLinks(m: Decision): ExplorerLink[] {
   if ("txId" in m) links.push({ label: "Tx", href: txLink(m.txId) });
   if ("contractId" in m) links.push({ label: "Contract", href: contractLink(m.contractId) });
   if (m.type === "TRANCHE_RELEASED") links.push({ label: "Vendor", href: accountLink(m.to) });
+  if (m.type === "APPROVED" || m.type === "APPROVAL_REJECTED") links.push({ label: "Approver", href: sepoliaAddressLink(m.signer) });
   if (m.type === "DEFAULT_SUSPECTED") {
     links.push({ label: "Contract", href: contractLink(m.expected) });
     if (HEDERA_ID.test(m.found)) links.push({ label: "New payTo", href: accountLink(m.found) });
@@ -93,6 +97,7 @@ export const offerIdOf = (m: Decision): string | undefined => ("offerId" in m ? 
 
 export function dealStatus(deal: Deal): { label: string; tone: Tone } {
   if (deal.closed) return { label: "Repaid", tone: "good" };
+  if (deal.declined) return { label: "Rejected by approver", tone: "bad" };
   if (deal.stopped) return { label: "Stopped", tone: "bad" };
   if (deal.pendingApproval && !deal.approved) return { label: "Pending approval", tone: "warn" };
   return { label: "Open", tone: "accent" };

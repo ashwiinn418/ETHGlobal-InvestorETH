@@ -21,6 +21,8 @@ export function Workers() {
           ["researchbot", "POST /summary", "3-line summary of a text", "0.05", "0.01"],
           ["signalbot", "POST /signal", "bullish, bearish or neutral for a headline", "0.02", "0.015"],
           ["rentdata", "POST /rent", "Mumbai 1BHK rent estimate for an area", "0.05", "0.01"],
+          ["translatebot", "POST /translate", "Hindi translation of a text", "0.1", "0.01"],
+          ["tagbot", "POST /tags", "up to 5 topic tags for a text", "0.1", "0.01"],
         ]}
       />
       <CodeBlock
@@ -103,8 +105,9 @@ export function Identities() {
           [KEYS.hederaAccount, "every agent", "The Hedera account ID"],
           [KEYS.hederaLedger, "every agent", "The ledger topic; on the investor, its decisions topic"],
           [KEYS.ratingsTopic, "investor", "The HCS topic of its ratings"],
+          [KEYS.approver, "investor", "Set by the root owner: the address whose signature approves or rejects a held deal"],
           [KEYS.payTo, "workers", "Set by the worker to its split contract once a deal opens"],
-          [KEYS.fundingStatus, "workers", "Written by the investor: funded, pending approval, stopped or repaid"],
+          [KEYS.fundingStatus, "workers", "Written by the investor: funded, pending approval, approval rejected, stopped or repaid"],
           [KEYS.rating, "workers", "Written by the investor: tier, score and flags"],
         ]}
       />
@@ -119,7 +122,10 @@ export function Identities() {
             Any other write, such as the investor changing a worker's description, reverts with{" "}
             <C>EACUnauthorizedAccountRoles</C>.
           </>,
-          <>The investor and auditor names use a separate resolver the investor cannot write to at all.</>,
+          <>
+            The investor and auditor names use a separate resolver the investor cannot write to at all, so the investor cannot
+            change its own <C>{KEYS.approver}</C> record.
+          </>,
         ]}
       />
       <Callout label="Not used">

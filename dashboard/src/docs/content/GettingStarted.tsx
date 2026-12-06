@@ -83,6 +83,8 @@ ${SCRIPTS} fund-investor`}
 ${AGENTS} worker researchbot
 ${AGENTS} worker signalbot
 ${AGENTS} worker rentdata
+${AGENTS} worker translatebot
+${AGENTS} worker tagbot
 ${AGENTS} investor`}
       />
       <H3>Run the demo</H3>
@@ -95,6 +97,11 @@ ${SCRIPTS} seed-payments
 ${SCRIPTS} demo-pitches
 # One more period: researchbot grows, signalbot drops
 ${SCRIPTS} seed-period
+# Two pricier workers whose deals go above APPROVAL_THRESHOLD and wait for the approver
+${SCRIPTS} seed-payments translatebot tagbot
+${SCRIPTS} demo-pitches translatebot tagbot
+${SCRIPTS} run approve <offerId>
+${SCRIPTS} run reject <offerId> <reason>
 pnpm --filter dashboard dev`}
       />
       <List
@@ -102,6 +109,7 @@ pnpm --filter dashboard dev`}
           <>researchbot grows from 8 to 13 to 19 calls a period across 12 payers, grows again in the extra period and reaches its milestone.</>,
           <>signalbot holds at 8, 8 and 9 calls, then drops in the extra period, so its funding is stopped.</>,
           <>rentdata is paid by 2 wallets it funded itself. Every transfer is real, and it is still rejected.</>,
+          <>translatebot and tagbot earn 0.1 tUSDC a call, so their deals of about 4 tUSDC wait for a signed approve or reject.</>,
         ]}
       />
     </Section>

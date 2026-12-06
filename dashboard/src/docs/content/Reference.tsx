@@ -20,7 +20,7 @@ export function DashboardRef() {
           </>,
           <>
             The investor's <C>{KEYS.hederaLedger}</C> is the decisions topic and its <C>{KEYS.ratingsTopic}</C> the ratings
-            topic.
+            topic, and its <C>{KEYS.approver}</C> the address every approval signature is checked against.
           </>,
           <>
             The tUSDC token ID comes from the investor's <C>{PAYMENT_PREFERENCE_KEY}</C> record.
@@ -56,7 +56,8 @@ export function Messages() {
           ["ACCEPTED", "The worker's signature checks out", "offerId, amount, sharePct, cap, signer, signature"],
           ["REJECTED", "Either side says no", "by, offerId, reason"],
           ["PENDING_APPROVAL", "A deal is above APPROVAL_THRESHOLD", "offerId, amount, threshold, reason"],
-          ["APPROVED", "A human runs the approve script", "offerId, by"],
+          ["APPROVED", "The approver's signature checks out", "offerId, amount, reason, signer, signature"],
+          ["APPROVAL_REJECTED", "The approver signs a rejection", "offerId, amount, reason, signer, signature"],
           ["DEAL_OPENED", "The split contract is deployed", "offerId, tier, amount, sharePct, cap, capAmount, contractId, txId"],
           ["TRANCHE_RELEASED", "A tranche is paid as compute credit", "offerId, tranche, of, amount, to, txId, reason"],
           ["REPAYMENT", "distribute() ran", "offerId, contractId, investorAmount, workerAmount, totalRepaid, txId"],
@@ -87,6 +88,7 @@ export function Api() {
           ["POST /respond", "{ action: COUNTER, offerId, amount, sharePct }", "OFFER for round 2, or REJECTED"],
           ["POST /respond", "{ action: REJECT, offerId, reason }", "REJECTED"],
           ["POST /deals/ready", "{ offerId }", "FUNDED with tranche and txId, PENDING_APPROVAL or REJECTED"],
+          ["POST /approvals", "{ action: APPROVE | REJECT, offerId, reason, signature }", "FUNDED, or REJECTED; a wrong signer is refused"],
         ]}
       />
       <CodeBlock
@@ -108,24 +110,26 @@ export function Scripts() {
   return (
     <Section id="scripts">
       <p>
-        Run from the repo root with <C>pnpm --filter @agent-investor/scripts &lt;name&gt;</C>. Agents run with{" "}
+        Run from the repo root with <C>pnpm --filter @agent-investor/scripts &lt;name&gt;</C>; approve and reject need{" "}
+        <C>run</C> in front, because pnpm has a built-in <C>approve</C> command. Agents run with{" "}
         <C>pnpm --filter @agent-investor/agents investor | auditor | worker &lt;name&gt;</C>.
       </p>
       <Table
         head={["Script", "What it does"]}
         rows={[
           ["create-token", "Mints tUSDC, a 6-decimal HTS token, and prints its ID for USDC_TOKEN_ID"],
-          ["setup-accounts", "Creates the investor, auditor, compute vendor, three workers and 15 payers, with HBAR and tUSDC"],
+          ["setup-accounts", "Creates any missing accounts: investor, auditor, compute vendor, five workers and 15 payers, with HBAR and tUSDC"],
           ["create-topics", "Creates any missing ledger, decisions and ratings topics; existing ones keep their history"],
-          ["seed-payments", "Three periods of customers paying the workers over x402, including rentdata's circular money"],
+          ["seed-payments [worker ...]", "Three periods of customers paying the workers over x402, including rentdata's circular money"],
           ["ens-register", "Registers the root name on ENSv2 Sepolia"],
           ["ens-setup-agents", "Mints agent subnames, sets every record and grants the scoped setter roles"],
           ["ens-whois", "Prints every agent's records, then proves the investor's scope: a status write succeeds, a description write reverts"],
           ["fund-investor", "Sends the investor tUSDC for audits and deals and HBAR for contract gas"],
-          ["demo-pitches", "Every worker pitches and negotiates; checks each outcome on the decisions topic"],
+          ["demo-pitches [worker ...]", "Workers pitch and negotiate; checks each outcome on the decisions topic"],
           ["deploy-split <worker> <sharePct> <capTusdc>", "Deploys a RevenueSplit by hand"],
           ["seed-period", "One more period of payments: researchbot grows, signalbot drops"],
-          ["approve <offerId>", "Approves a deal held by APPROVAL_THRESHOLD"],
+          ["run approve <offerId> [reason]", "Signs an approval of a held deal with APPROVER_PRIVATE_KEY; the investor releases the tranche"],
+          ["run reject <offerId> <reason>", "Signs a rejection of a held deal; the deal closes and the worker reclaims its payTo"],
         ]}
       />
       <CodeBlock
@@ -161,6 +165,7 @@ export function Configuration() {
           ["ENS_ROOT_NAME", "required", "The root name, such as " + config.ensRootName],
           ["MAX_PER_DEAL", "5", "Largest deal in tUSDC"],
           ["APPROVAL_THRESHOLD", "3", "Deals above this tUSDC amount wait for a human"],
+          ["APPROVER_PRIVATE_KEY", "required", "The human approver; its address goes on the investor's approver record"],
           ["OFFER_TTL_MINUTES", "10", "How long an offer stays open"],
           ["MILESTONE_GROWTH_PCT", "20", "Period growth that releases tranche 2"],
           ["STOP_DROP_PCT", "30", "Period drop that stops funding"],

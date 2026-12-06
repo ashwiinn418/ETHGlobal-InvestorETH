@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { Link } from "react-router";
 import Chip from "../components/Chip.tsx";
 import ExplorerLinks from "../components/ExplorerLinks.tsx";
@@ -7,7 +7,17 @@ import { fullTime, shortName, timeAgo, toMs } from "../lib/format.ts";
 import { TYPE_TONE, describe, explorerLinks, offerIdOf } from "./messages.ts";
 
 // One HCS decision: when, what type, which agent, what happened, and its HashScan links.
-export default function DecisionRow({ message, showAgent = true, compact = false }: { message: Decision; showAgent?: boolean; compact?: boolean }) {
+export default function DecisionRow({
+  message,
+  showAgent = true,
+  compact = false,
+  extra,
+}: {
+  message: Decision;
+  showAgent?: boolean;
+  compact?: boolean;
+  extra?: ReactNode;
+}) {
   const { summary, detail } = describe(message);
   const at = toMs(message.consensusTimestamp);
   const offerId = offerIdOf(message);
@@ -30,6 +40,7 @@ export default function DecisionRow({ message, showAgent = true, compact = false
           {summary}
         </p>
         {detail && <p className={`mt-1 text-[12.5px] leading-relaxed text-muted ${compact ? "line-clamp-2" : ""}`}>{detail}</p>}
+        {extra}
         {offerId && (
           <Link to={`/dashboard/deals/${offerId}`} className="num mt-1 inline-block text-[11.5px] text-faint hover:text-accent-ink">
             deal {offerId.slice(0, 8)}

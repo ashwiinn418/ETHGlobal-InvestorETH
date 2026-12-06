@@ -33,3 +33,4 @@ const dateTime = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "shor
 export const fullTime = (ms: number) => dateTime.format(ms);
 
 export const shortName = (ensName: string) => ensName.split(".")[0] ?? ensName;
+export const shortAddress = (address: string) => `${address.slice(0, 6)}…${address.slice(-4)}`;

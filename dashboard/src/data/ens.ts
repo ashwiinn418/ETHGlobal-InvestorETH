@@ -75,16 +75,20 @@ async function resolveAgent(label: string): Promise<Agent> {
   };
 }
 
-export type Directory = { agents: Agent[]; ratingsTopic: string };
+export type Directory = { agents: Agent[]; ratingsTopic: string; approver: string | null };
 
 // Everything starts from the root name: its agent list, then each agent's records.
 export async function discover(): Promise<Directory> {
   const list = await text(root, keys.agents);
   if (!list) throw new Error(`${root} has no ${keys.agents} record; rerun the ens-setup-agents script`);
   const labels = list.split(",").map((l) => l.trim()).filter(Boolean);
-  const [agents, ratingsTopic] = await Promise.all([Promise.all(labels.map(resolveAgent)), text(`investor.${root}`, keys.ratingsTopic)]);
+  const [agents, ratingsTopic, approver] = await Promise.all([
+    Promise.all(labels.map(resolveAgent)),
+    text(`investor.${root}`, keys.ratingsTopic),
+    text(`investor.${root}`, keys.approver),
+  ]);
   if (!ratingsTopic) throw new Error(`investor.${root} has no ${keys.ratingsTopic} record`);
-  return { agents, ratingsTopic };
+  return { agents, ratingsTopic, approver };
 }
 
 // ENSIP-31 entries look like eip155:296/0x00..00b2f0fe; a long-zero address is the Hedera entity 0.0.N.
