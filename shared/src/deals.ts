@@ -13,6 +13,7 @@ export type Deal = {
   tranches: number[]; // amounts released so far, in order
   pendingApproval: boolean;
   approved: boolean;
+  declined: boolean; // a human rejected it while it was held for approval
   stopped: boolean;
   closed: boolean;
   totalRepaid: number;
@@ -36,6 +37,7 @@ export function dealsFrom(messages: DecisionMessage[]): Deal[] {
         tranches: [],
         pendingApproval: false,
         approved: false,
+        declined: false,
         stopped: false,
         closed: false,
         totalRepaid: 0,
@@ -47,6 +49,7 @@ export function dealsFrom(messages: DecisionMessage[]): Deal[] {
     if (m.type === "TRANCHE_RELEASED") deal.tranches.push(m.amount);
     if (m.type === "PENDING_APPROVAL") deal.pendingApproval = true;
     if (m.type === "APPROVED") deal.approved = true;
+    if (m.type === "APPROVAL_REJECTED") deal.declined = true;
     if (m.type === "FUNDING_STOPPED") deal.stopped = true;
     if (m.type === "REPAYMENT") deal.totalRepaid = m.totalRepaid;
     if (m.type === "DEAL_CLOSED") deal.closed = true;

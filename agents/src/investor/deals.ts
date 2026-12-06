@@ -78,8 +78,8 @@ export async function handlePitch(pitch: Pitch): Promise<InvestorReply> {
   if (!agent.hederaLedger) throw new Error(`${ensName} has no ledger topic record`);
   await logDecision({ type: "PITCH_RECEIVED", ensName, requestedAmount: pitch.requestedAmount });
 
-  // One deal per agent until it is repaid: a second split contract would take over the payTo of the first.
-  const open = (await readDeals()).deals.find((d) => d.ensName === ensName && !d.closed);
+  // One deal per agent until it is repaid or a human rejects it: a second split would take over the first's payTo.
+  const open = (await readDeals()).deals.find((d) => d.ensName === ensName && !d.closed && !d.declined);
   if (open) return reject(ensName, `${ensName} already has an open deal (${open.offerId}, split ${open.contractId}) until it is repaid`);
 
   const audit = await paidAudit(ensName);

@@ -4,6 +4,7 @@ import { HTTPFacilitatorClient } from "@x402/core/server";
 import { paymentMiddleware, x402ResourceServer } from "@x402/express";
 import { ExactHederaScheme } from "@x402/hedera/exact/server";
 import {
+  REJECTED_STATUS,
   WORKERS,
   type WorkerName,
   agentTextKeys,
@@ -14,6 +15,7 @@ import {
   readAccounts,
   readTopics,
   resolveText,
+  writeText,
 } from "@agent-investor/shared";
 import { creditLine } from "./credit.ts";
 import { recordSale } from "./ledger.ts";
@@ -37,11 +39,18 @@ const drawCredit = creditLine(ensName, topicId);
 
 // Revenue goes wherever the worker's own ENS payTo record says (a revenue-split contract once funded),
 // or to its own account when the record is empty. Cached briefly so a 402 and its paid retry agree.
+// If a human rejected its held deal, the worker clears payTo so revenue stops going to that deal's split.
 const PAY_TO_CACHE_MS = 30_000;
 let payTo = { value: worker.id, readAt: 0 };
 async function currentPayTo(): Promise<string> {
   if (Date.now() - payTo.readAt > PAY_TO_CACHE_MS) {
-    payTo = { value: (await resolveText(ensName, agentTextKeys().payTo)) || worker.id, readAt: Date.now() };
+    const keys = agentTextKeys();
+    const [record, status] = await Promise.all([resolveText(ensName, keys.payTo), resolveText(ensName, keys.fundingStatus)]);
+    if (record && status === REJECTED_STATUS) {
+      await writeText(worker.key, ensName, keys.payTo, "");
+      console.log(`${name}: deal rejected by the approver; cleared ${keys.payTo} so revenue comes back to ${worker.id}`);
+    }
+    payTo = { value: (status === REJECTED_STATUS ? "" : record) || worker.id, readAt: Date.now() };
   }
   return payTo.value;
 }
@@ -99,3 +108,8 @@ app.listen(spec.port, (error) => {
   if (error) throw error;
   console.log(`${name} (${worker.id}) listening on http://localhost:${spec.port}${spec.path}`);
 });
+
+// Also read its own name between sales, so a rejected deal is noticed without waiting for a customer.
+setInterval(() => {
+  currentPayTo().catch((error: Error) => console.error(`${name}: reading payTo failed: ${error.message}`));
+}, PAY_TO_CACHE_MS * 2);

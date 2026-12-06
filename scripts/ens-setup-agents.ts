@@ -1,4 +1,5 @@
 import { type Address, type Hex, encodeFunctionData, formatEther, keccak256, labelhash, namehash, parseAbi, parseEther, toHex, zeroAddress } from "viem";
+import { privateKeyToAccount } from "viem/accounts";
 import {
   AUDITOR,
   ENSV2_SEPOLIA,
@@ -29,7 +30,7 @@ const GAS_TOP_UP = parseEther("0.005");
 
 // Setter grants on a resolver cover every name it serves, so each worker gets its own resolver:
 // a worker's payTo grant then reaches only its own name. Version 1 was the shared worker resolver.
-const RESOLVER_VERSIONS: Record<WorkerName, bigint> = { researchbot: 1n, signalbot: 2n, rentdata: 3n };
+const RESOLVER_VERSIONS: Record<WorkerName, bigint> = { researchbot: 1n, signalbot: 2n, rentdata: 3n, translatebot: 4n, tagbot: 5n };
 
 type Agent = {
   label: string;
@@ -51,11 +52,16 @@ const accounts = readAccounts();
 const topics = readTopics();
 const keys = agentTextKeys();
 
-const DESCRIPTIONS = {
+const DESCRIPTIONS: Record<WorkerName, string> = {
   researchbot: "Summarizes any text in three lines.",
   signalbot: "Classifies a market headline as bullish, bearish or neutral.",
   rentdata: "Estimates monthly rent for an area of Mumbai.",
+  translatebot: "Translates text into Hindi.",
+  tagbot: "Tags any text with up to five topics.",
 };
+
+// Held deals need a signature from this address; the investor's own key cannot change it (no role on this resolver).
+const approver = privateKeyToAccount(env("APPROVER_PRIVATE_KEY") as Hex).address;
 
 const agents: Agent[] = [
   {
@@ -65,7 +71,10 @@ const agents: Agent[] = [
     description: "Investor agent: funds AI agents' running costs in exchange for a share of their revenue.",
     ledger: topics.decisions,
     url: `http://localhost:${INVESTOR.port}`,
-    records: [[keys.ratingsTopic, topics.ratings]],
+    records: [
+      [keys.ratingsTopic, topics.ratings],
+      [keys.approver, approver],
+    ],
   },
   {
     label: "auditor",
@@ -80,7 +89,7 @@ const agents: Agent[] = [
     label: name,
     account: accounts[spec.account],
     group: name as WorkerName,
-    description: `${DESCRIPTIONS[name as keyof typeof DESCRIPTIONS]} Paid per call via x402 in tUSDC on Hedera.`,
+    description: `${DESCRIPTIONS[name as WorkerName]} Paid per call via x402 in tUSDC on Hedera.`,
     ledger: topics.ledgers[spec.account],
     url: `http://localhost:${spec.port}${spec.path}`,
     paid: true,

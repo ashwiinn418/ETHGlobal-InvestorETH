@@ -22,12 +22,21 @@ export const Accounts = z.object({
   workerA: KeyPair,
   workerB: KeyPair,
   workerC: KeyPair,
+  workerD: KeyPair,
+  workerE: KeyPair,
   payers: z.array(KeyPair),
 });
 export type Accounts = z.infer<typeof Accounts>;
 
 export const Topics = z.object({
-  ledgers: z.object({ workerA: z.string(), workerB: z.string(), workerC: z.string(), auditor: z.string() }),
+  ledgers: z.object({
+    workerA: z.string(),
+    workerB: z.string(),
+    workerC: z.string(),
+    workerD: z.string(),
+    workerE: z.string(),
+    auditor: z.string(),
+  }),
   decisions: z.string(),
   ratings: z.string(),
 });
@@ -50,6 +59,7 @@ export type AuditReport = z.infer<typeof AuditReport>;
 const Base = { ensName: z.string(), ts: z.string() };
 const Terms = { amount: z.number().int(), sharePct: z.number(), cap: z.number() };
 const Deal = { ...Base, offerId: z.string() };
+const Signed = { amount: z.number().int(), reason: z.string(), signer: z.string(), signature: z.string() };
 
 // Messages the investor posts to its decisions topic, one per negotiation step.
 export const DecisionMessage = z.discriminatedUnion("type", [
@@ -88,7 +98,9 @@ export const DecisionMessage = z.discriminatedUnion("type", [
     threshold: z.number().int(),
     reason: z.string(),
   }),
-  z.object({ type: z.literal("APPROVED"), ...Deal, by: z.string() }),
+  // A human's decision on a held deal, signed by the address in the investor's ENS approver record (approval.ts).
+  z.object({ type: z.literal("APPROVED"), ...Deal, ...Signed }),
+  z.object({ type: z.literal("APPROVAL_REJECTED"), ...Deal, ...Signed }),
   z.object({
     type: z.literal("DEAL_OPENED"),
     ...Deal,

@@ -1,3 +1,4 @@
+export * from "./approval.ts";
 export * from "./catalog.ts";
 export * from "./config.ts";
 export * from "./deals.ts";

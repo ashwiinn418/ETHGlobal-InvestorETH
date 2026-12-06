@@ -1,10 +1,10 @@
-export type WorkerName = "researchbot" | "signalbot" | "rentdata";
+export type WorkerName = "researchbot" | "signalbot" | "rentdata" | "translatebot" | "tagbot";
 
 // The worker owner's limits when it pitches the investor. `haggle`: counter once for the full ask.
 export type OwnerLimits = { requestedAmount: number; minAmount: number; maxSharePct: number; haggle: boolean };
 
 export type WorkerSpec = {
-  account: "workerA" | "workerB" | "workerC";
+  account: "workerA" | "workerB" | "workerC" | "workerD" | "workerE";
   port: number;
   path: string;
   input: string;
@@ -41,6 +41,25 @@ export const WORKERS: Record<WorkerName, WorkerSpec> = {
     price: 50_000,
     cost: 10_000,
     pitch: { requestedAmount: 3_000_000, minAmount: 1, maxSharePct: 100, haggle: false },
+  },
+  // Pricier services whose revenue supports deals above APPROVAL_THRESHOLD, so they wait for a human.
+  translatebot: {
+    account: "workerD",
+    port: 4024,
+    path: "/translate",
+    input: "text",
+    price: 100_000,
+    cost: 10_000,
+    pitch: { requestedAmount: 4_000_000, minAmount: 1_000_000, maxSharePct: 20, haggle: true },
+  },
+  tagbot: {
+    account: "workerE",
+    port: 4025,
+    path: "/tags",
+    input: "text",
+    price: 100_000,
+    cost: 10_000,
+    pitch: { requestedAmount: 4_000_000, minAmount: 1_000_000, maxSharePct: 20, haggle: true },
   },
 };
 

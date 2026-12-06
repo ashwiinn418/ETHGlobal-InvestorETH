@@ -10,6 +10,8 @@ const Signal = z.object({
   reason: z.string(),
 });
 
+const Tags = z.object({ tags: z.array(z.string()).min(1).max(5) });
+
 const RentEstimate = z.object({
   area: z.string(),
   monthlyRentInr: z.object({ low: z.number().positive(), high: z.number().positive() }),
@@ -40,6 +42,23 @@ export const SERVICES: Record<WorkerName, Service> = {
       abortSignal: llmTimeout(),
       output: Output.object({ schema: RentEstimate }),
       prompt: `Estimate the typical monthly rent in INR for a 1BHK apartment in ${area}, Mumbai. Give a low-high range and a one-line note.`,
+    });
+    return output;
+  },
+  translatebot: async (text) => {
+    const { text: translation } = await generateText({
+      model: llm(),
+      abortSignal: llmTimeout(),
+      prompt: `Translate the following text into Hindi. Reply with the translation only.\n\n${text}`,
+    });
+    return { translation: translation.trim() };
+  },
+  tagbot: async (text) => {
+    const { output } = await generateText({
+      model: llm(),
+      abortSignal: llmTimeout(),
+      output: Output.object({ schema: Tags }),
+      prompt: `Give up to 5 short topic tags for the following text.\n\n${text}`,
     });
     return output;
   },

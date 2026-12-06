@@ -12,15 +12,25 @@ import {
   resolveText,
 } from "@agent-investor/shared";
 
-const EXPECTED: Record<WorkerName, string> = { researchbot: "FUNDED", signalbot: "FUNDED", rentdata: "REJECTED" };
+// Usage: pnpm demo-pitches [worker ...]. With no names, every worker pitches.
+const EXPECTED: Record<WorkerName, string> = {
+  researchbot: "FUNDED",
+  signalbot: "FUNDED",
+  rentdata: "REJECTED",
+  translatebot: "PENDING_APPROVAL",
+  tagbot: "PENDING_APPROVAL",
+};
 const MIRROR_LAG_MS = 10_000;
 
 const root = ensRootName();
 const startedAt = Date.now() / 1000;
 const outcomes = new Map<WorkerName, string>();
 const expected = { ...EXPECTED };
+const selected = process.argv.length > 2 ? (process.argv.slice(2) as WorkerName[]) : (Object.keys(WORKERS) as WorkerName[]);
+const unknown = selected.filter((n) => !(n in WORKERS));
+if (unknown.length) throw new Error(`Unknown worker ${unknown.join(", ")}`);
 
-for (const name of Object.keys(WORKERS) as WorkerName[]) {
+for (const name of selected) {
   // On a re-run, a worker whose deal is still open (funded, stopped or pending approval) is turned away.
   const status = await resolveText(`${name}.${root}`, agentTextKeys().fundingStatus);
   if (status && !status.startsWith("repaid")) {
@@ -50,7 +60,7 @@ for (const m of await readTopic(investor.hederaLedger)) {
 }
 
 console.log("\nOn ENS");
-for (const name of Object.keys(WORKERS) as WorkerName[]) {
+for (const name of selected) {
   const profile = await resolveAgent(`${name}.${root}`);
   console.log(`  ${profile.name.padEnd(24)} rating = ${profile.rating}; funding.status = ${profile.fundingStatus}; payTo = ${profile.payTo}`);
 }

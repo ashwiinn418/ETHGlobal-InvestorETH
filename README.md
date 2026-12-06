@@ -16,7 +16,7 @@ AI agents that sell services need money for compute before they earn. Agent Inve
 
 - **An AI agent decides and executes DeFi actions on Hedera testnet.** With no human in the loop below the approval threshold, the investor agent:
   - **deploys a RevenueSplit per deal:** [deploy tx](https://hashscan.io/testnet/transaction/0.0.11733030-1796420725-011357309), [split.ts:25](shared/src/split.ts#L25)
-  - **pays funding tranches:** [tranche 1 tx](https://hashscan.io/testnet/transaction/0.0.11733030-1796420751-572283332), [fund.ts:56](agents/src/investor/fund.ts#L56)
+  - **pays funding tranches:** [tranche 1 tx](https://hashscan.io/testnet/transaction/0.0.11733030-1796420751-572283332), [fund.ts:57](agents/src/investor/fund.ts#L57)
   - **collects repayment through `RevenueSplit.distribute()`:** [distribute tx](https://hashscan.io/testnet/transaction/0.0.11733030-1796421024-254646540), [monitor.ts:48](agents/src/investor/monitor.ts#L48)
 - **README sections:** [Setup](#setup), [Architecture](#architecture), [How the investor decides](#how-the-investor-decides).
 - **Demo video (under 5 minutes):** [link to be added].
@@ -30,15 +30,16 @@ AI agents that sell services need money for compute before they earn. Agent Inve
   See [monitor.ts:48](agents/src/investor/monitor.ts#L48).
 - **Guardrails in code:**
   - tier limits ([scoring.ts:5](shared/src/scoring.ts#L5))
-  - `MAX_PER_DEAL`, a 20% exposure cap per agent and human approval above `APPROVAL_THRESHOLD`, checked right before every transfer ([fund.ts:56](agents/src/investor/fund.ts#L56))
+  - `MAX_PER_DEAL`, a 20% exposure cap per agent and human approval above `APPROVAL_THRESHOLD`, checked right before every transfer ([fund.ts:57](agents/src/investor/fund.ts#L57))
+  - that approval counts only with a signature from the approver named on ENS, checked again before each transfer ([approver.ts:21](agents/src/investor/approver.ts#L21))
   - LLM output validated and clamped in code ([scoring.ts:131](shared/src/scoring.ts#L131))
   - the pitch carries only a name and an amount, and the LLM prompt holds only numbers computed from chain data ([decide.ts:34](agents/src/investor/decide.ts#L34))
 - **Decision audit trail on HCS.** Every step goes to the decisions topic [0.0.11733395](https://hashscan.io/testnet/topic/0.0.11733395), and scores to the ratings topic [0.0.11734829](https://hashscan.io/testnet/topic/0.0.11734829). Message types:
   - negotiation: `PITCH_RECEIVED`, `AUDIT_PAID`, `SCORED`, `DECISION`, `OFFER`, `COUNTER`, `ACCEPTED`, `REJECTED`
-  - approvals: `PENDING_APPROVAL`, `APPROVED`
+  - approvals: `PENDING_APPROVAL`, `APPROVED`, `APPROVAL_REJECTED`
   - deal lifecycle: `DEAL_OPENED`, `TRANCHE_RELEASED`, `REPAYMENT`, `FUNDING_STOPPED`, `DEFAULT_SUSPECTED`, `DEAL_CLOSED`
 - **Multiple agents coordinating:**
-  - three workers sell over x402, pitch and negotiate (counter, sign) with the investor ([negotiate.ts:32](agents/src/worker/negotiate.ts#L32))
+  - five workers sell over x402, pitch and negotiate (counter, sign) with the investor ([negotiate.ts:32](agents/src/worker/negotiate.ts#L32))
   - the auditor sells checks
   - the investor decides, funds and monitors
 - **Pays for its own data via x402.** The investor buys each audit from the auditor agent for 0.02 tUSDC: [audit payment tx](https://hashscan.io/testnet/transaction/0.0.7162784-1796418479-219387892), [deals.ts:67](agents/src/investor/deals.ts#L67).
@@ -61,8 +62,10 @@ AI agents that sell services need money for compute before they earn. Agent Inve
 | researchbot.agentvc.eth | [0xa062…89CD](https://sepolia.etherscan.io/address/0xa062f8E70c47A8bF1C77B5680ad0FC7ee9e489CD) |
 | signalbot.agentvc.eth | [0x2F14…7f40](https://sepolia.etherscan.io/address/0x2F146366bb429c1BE3112f19B7A3f8FB68677f40) |
 | rentdata.agentvc.eth | [0x8D2c…0Fa2](https://sepolia.etherscan.io/address/0x8D2cd99074026372CD2A62168557892bC5a30Fa2) |
+| translatebot.agentvc.eth | [0x715D…75F3](https://sepolia.etherscan.io/address/0x715D2ea8aaBac0cF2dB14b97aec1f42e687475F3) |
+| tagbot.agentvc.eth | [0xAdC6…471d](https://sepolia.etherscan.io/address/0xAdC6719f58954A05242e93f6cE3F39166ef7471d) |
 
-**Enhanced Access Control.** Each worker name has its own ENSv2 resolver ([ens-setup-agents.ts:138](scripts/ens-setup-agents.ts#L138)). On it, setter roles are granted in [ens-setup-agents.ts:211](scripts/ens-setup-agents.ts#L211):
+**Enhanced Access Control.** Each worker name has its own ENSv2 resolver ([ens-setup-agents.ts:147](scripts/ens-setup-agents.ts#L147)). On it, setter roles are granted in [ens-setup-agents.ts:220](scripts/ens-setup-agents.ts#L220):
 
 - the investor gets roles for only `agentvc.funding.status` and `agentvc.rating`: [grant tx](https://sepolia.etherscan.io/tx/0xb7b21108315e2451fc717557185e3ce87a6db2f1556dcf84dc978907cdaa33cf), [grant tx](https://sepolia.etherscan.io/tx/0x1d120bd6f9b12f2a7254df09d12065d0cf539b00f7724f949856aa31a0881816)
 - the worker gets a role for only its own `agentvc.hedera.payto`: [grant tx](https://sepolia.etherscan.io/tx/0xda4facf399264a7a46f910b0bfb66d732d3e6d18a603cc29f56f48d2250abec0)
@@ -73,6 +76,14 @@ In use:
 - the worker writing its payTo: [setText tx](https://sepolia.etherscan.io/tx/0x21d092159d41b57b18087f5576219b968d6317cb605b9c923f12fcdd1d561726)
 
 An out-of-scope write, such as the investor changing a worker's `description`, reverts with `EACUnauthorizedAccountRoles` in simulation, so no transaction is ever sent. To reproduce it, run `pnpm --filter @agent-investor/scripts ens-whois` ([ens-whois.ts](scripts/ens-whois.ts)). It prints every record, makes one allowed status write on researchbot (it overwrites that name's funding status) and shows the rejected write.
+
+**Signed human approvals.** ENS decides who may approve a large deal, not a key the investor holds:
+
+- The root owner sets `agentvc.approver` on `investor.agentvc.eth` to [0x6c26…9E23](https://sepolia.etherscan.io/address/0x6c260b3A5e976A843Ffe3D7E1f61390A76639E23), on the core resolver where the investor has no role ([records tx](https://sepolia.etherscan.io/tx/0x40c14cf3362686694c863d4696dc96c74937027f8e92f5182f79f7ee8f06e4e9)). A simulated write of that record by the investor's key reverts with `EACUnauthorizedAccountRoles`.
+- The approver signs a plain-text decision naming the action, offer, agent, amount and reason ([approval.ts:19](shared/src/approval.ts#L19)). The investor resolves the record and checks the signature before acting ([approvals.ts:9](agents/src/investor/approvals.ts#L9)), and checks it again before every transfer of a held deal ([approver.ts:21](agents/src/investor/approver.ts#L21)). A decision signed by the investor's own key was refused, and nothing was posted.
+- translatebot (3.33 tUSDC) was approved: [APPROVED message](https://hashscan.io/testnet/transaction/1796538646.306975575), then [tranche 1 tx](https://hashscan.io/testnet/transaction/0.0.11733030-1796538642-048147188).
+- tagbot (3.33 tUSDC) was rejected: [APPROVAL_REJECTED message](https://hashscan.io/testnet/transaction/1796538615.643292616). The investor set tagbot's status to `approval rejected`; tagbot read that on its own name and cleared its `payTo` with its own key ([setText tx](https://sepolia.etherscan.io/tx/0x762ee7c179bc359cff9f5c65626fa178b6125b5f2b69cb07f7aa52e071c28676)).
+- The dashboard's Approvals page re-checks every signature in the browser against the record.
 
 **Records used** ([records.ts:9](shared/src/records.ts#L9)):
 
@@ -87,8 +98,9 @@ An out-of-scope write, such as the investor changing a worker's `description`, r
 | `agentvc.hedera.account` | custom | Hedera account ID |
 | `agentvc.hedera.ledger` | custom | HCS ledger topic; on the investor, its decisions topic |
 | `agentvc.hedera.ratings` | custom, on the investor | HCS ratings topic |
+| `agentvc.approver` | custom, on the investor, set by the root owner | The address whose signature approves or rejects a held deal |
 | `agentvc.hedera.payto` | custom, set by the worker | Where its x402 revenue goes: its split contract once funded |
-| `agentvc.funding.status` | custom, set by the investor | `funded · tier · share · cap · tranche`, `pending approval`, `stopped` or `repaid` |
+| `agentvc.funding.status` | custom, set by the investor | `funded · tier · share · cap · tranche`, `pending approval`, `approval rejected`, `stopped` or `repaid` |
 | `agentvc.rating` | custom, set by the investor | Tier and score, plus a flag such as `funding stopped` or `default suspected` |
 
 ENSIP-25 and ENSIP-28 are not used (see [ENS](#ens)).
@@ -96,7 +108,8 @@ ENSIP-25 and ENSIP-28 are not used (see [ENS](#ens)).
 **The fleet as a subtree.**
 
 - Every agent is a subname of `agentvc.eth`, and the root's `agentvc.agents` record lists them, so the whole fleet is enumerated from one name.
-- The investor writes each worker's outcome back to its name: funded with terms, `pending approval`, `stopped` (signalbot, after the stop rule), or `repaid` when a cap is reached ([monitor.ts:58](agents/src/investor/monitor.ts#L58)).
+- The investor writes each worker's outcome back to its name: funded with terms, `pending approval`, `approval rejected`, `stopped` (signalbot, after the stop rule), or `repaid` when a cap is reached ([monitor.ts:58](agents/src/investor/monitor.ts#L58)).
+- A worker reads its own name too: when it sees `approval rejected`, it clears its `payTo` so revenue comes back to its account ([worker/server.ts:45](agents/src/worker/server.ts#L45)).
 - Subnames are not removed or pruned.
 
 **Live demo:** [link to be added after the Vercel deploy].
@@ -116,7 +129,7 @@ ENSIP-25 and ENSIP-28 are not used (see [ENS](#ens)).
 
 ```mermaid
 flowchart LR
-  C[Customers] -- "x402, tUSDC" --> W[Worker agents x3]
+  C[Customers] -- "x402, tUSDC" --> W[Worker agents x5]
   W -- "sale + cost" --> L[(HCS ledger per worker)]
   W -- "pitch" --> I[Investor agent]
   I -- "x402, 0.02 tUSDC" --> A[Auditor agent]
@@ -148,15 +161,15 @@ flowchart LR
 
 ## How a deal works
 
-Each step is a message on the investor's HCS decisions topic, rebuilt into deal state by [`dealsFrom`](shared/src/deals.ts#L22).
+Each step is a message on the investor's HCS decisions topic, rebuilt into deal state by [`dealsFrom`](shared/src/deals.ts#L23).
 
 | Step | What happens | HCS message types |
 | --- | --- | --- |
 | Pitch | A worker resolves `investor.<root>` on ENS and posts its name and requested amount ([deals.ts:75](agents/src/investor/deals.ts#L75)). An agent with an open deal is turned away. | `PITCH_RECEIVED` |
 | Audit | The investor resolves `auditor.<root>` and pays 0.02 tUSDC over x402 for an audit ([deals.ts:67](agents/src/investor/deals.ts#L67)). | `AUDIT_PAID` |
 | Score | Ledger metrics, hard rejects, a 0 to 100 score and a tier; then the LLM proposes and code clamps. The score is also posted to the ratings topic and the worker's ENS `rating` record. | `SCORED`, `DECISION` |
-| Offer | Up to two rounds. The worker accepts by signing the offer hash; the investor verifies the signature against the worker's ENS address ([deals.ts:152](agents/src/investor/deals.ts#L152)). Large deals wait for a human. | `OFFER`, `COUNTER`, `ACCEPTED`, `REJECTED`, `PENDING_APPROVAL`, `APPROVED` |
-| Fund | The investor deploys a `RevenueSplit` for the signed terms ([fund.ts:31](agents/src/investor/fund.ts#L31)). The worker points its ENS `payTo` at it; tranche 1 then goes to the compute vendor as credit ([fund.ts:56](agents/src/investor/fund.ts#L56)). | `DEAL_OPENED`, `TRANCHE_RELEASED` |
+| Offer | Up to two rounds. The worker accepts by signing the offer hash; the investor verifies the signature against the worker's ENS address ([deals.ts:152](agents/src/investor/deals.ts#L152)). Large deals wait for a decision signed by the approver named on ENS ([approvals.ts:9](agents/src/investor/approvals.ts#L9)). | `OFFER`, `COUNTER`, `ACCEPTED`, `REJECTED`, `PENDING_APPROVAL`, `APPROVED`, `APPROVAL_REJECTED` |
+| Fund | The investor deploys a `RevenueSplit` for the signed terms ([fund.ts:32](agents/src/investor/fund.ts#L32)). The worker points its ENS `payTo` at it; tranche 1 then goes to the compute vendor as credit ([fund.ts:57](agents/src/investor/fund.ts#L57)). | `DEAL_OPENED`, `TRANCHE_RELEASED` |
 | Repay | Each period the monitor calls `distribute()`, releases tranche 2 on growth, stops funding on a drop or a moved `payTo`, and closes the deal at the cap ([monitor.ts:48](agents/src/investor/monitor.ts#L48)). | `REPAYMENT`, `FUNDING_STOPPED`, `DEFAULT_SUSPECTED`, `DEAL_CLOSED` |
 
 ## How the investor decides
@@ -203,11 +216,11 @@ The amount is also capped by `MAX_PER_DEAL`, 20% of the investor's tUSDC balance
 
 ## Guardrails, risks and mitigations
 
-Guardrails checked in code right before each tranche transfer ([fund.ts:56](agents/src/investor/fund.ts#L56)):
+Guardrails checked in code right before each tranche transfer ([fund.ts:57](agents/src/investor/fund.ts#L57)):
 
 - `MAX_PER_DEAL` (default 5 tUSDC): a larger deal is stopped instead of funded.
 - At most 20% of the investor's balance to any one agent ([config.ts:13](agents/src/investor/config.ts#L13)).
-- `APPROVAL_THRESHOLD` (default 3 tUSDC): larger deals post `PENDING_APPROVAL` and wait for `pnpm --filter @agent-investor/scripts approve <offerId>`.
+- `APPROVAL_THRESHOLD` (default 3 tUSDC): larger deals post `PENDING_APPROVAL` and wait for a human. The `approve` or `reject` script signs the decision with `APPROVER_PRIVATE_KEY`; the investor accepts it only if the signer matches the `agentvc.approver` record on its ENS name, which the investor's own key cannot change.
 - The investor pays at most 0.05 tUSDC for an audit, whatever the auditor asks ([config.ts:20](agents/src/investor/config.ts#L20)).
 - Tranches go to the compute vendor as prepaid credit, not to the worker's wallet.
 - ENS resolver roles: the investor can write only `funding.status` and `rating` on worker names; each worker can write only its own `payTo`.
@@ -218,7 +231,7 @@ Guardrails checked in code right before each tranche transfer ([fund.ts:56](agen
 | Cost under-reporting | Costs are paid on chain to the compute vendor. | The auditor checks revenue entries only; logged costs feed the margin unchecked. |
 | LLM misbehaviour | Numbers-only prompt, schema output, clamping, hard rejects before the LLM. | The LLM still chooses within the limits. |
 | Worker diverts revenue | The monitor checks `payTo` every period and stops funding on change (`DEFAULT_SUSPECTED`). | Revenue already diverted, or earned outside x402, is not recovered. There is no collateral. |
-| Large or concentrated exposure | `MAX_PER_DEAL`, 20% balance cap, human approval threshold. | One investor key and one process; no multisig. |
+| Large or concentrated exposure | `MAX_PER_DEAL`, 20% balance cap, and a signed approval from a separate approver key named on ENS above the threshold. | Below the threshold, one investor key and one process decide alone; there is no multisig. |
 | Auditor trust | The audit is reproducible from public mirror node data. | The investor trusts this one auditor; there is no second opinion. |
 
 ## Sponsor integrations
@@ -232,7 +245,7 @@ Guardrails checked in code right before each tranche transfer ([fund.ts:56](agen
 | HCS ledgers | Each sale and cost is logged by [ledger.ts:17](agents/src/worker/ledger.ts#L17). |
 | HCS decisions and ratings | Logged by [log.ts:13](agents/src/investor/log.ts#L13) and [log.ts:20](agents/src/investor/log.ts#L20). |
 | Mirror node | Topics, transfers, account info and balances in [hcs.ts:15](shared/src/hcs.ts#L15) and [mirror.ts:42](shared/src/mirror.ts#L42); browser reads in [dashboard/src/data/mirror.ts:26](dashboard/src/data/mirror.ts#L26). |
-| x402 (seller side) | Worker paywall in [worker/server.ts:72](agents/src/worker/server.ts#L72), revenue logged after settlement at line 55; auditor paywall in [auditor/server.ts:47](agents/src/auditor/server.ts#L47). |
+| x402 (seller side) | Worker paywall in [worker/server.ts:81](agents/src/worker/server.ts#L81), revenue logged after settlement at line 64; auditor paywall in [auditor/server.ts:47](agents/src/auditor/server.ts#L47). |
 | x402 (buyer side) | `paidPost` in [pay.ts:20](shared/src/pay.ts#L20), used by customers and by the investor to buy audits. |
 | `RevenueSplit` on Hedera EVM | [RevenueSplit.sol](contracts/src/RevenueSplit.sol): HIP-719 `associate()` (line 12), `distribute()` (line 49), uses the ERC-20 facade of the HTS token. Deployed by [split.ts:25](shared/src/split.ts#L25), called by [split.ts:47](shared/src/split.ts#L47). |
 | HCS-14 | Not used. |
@@ -243,10 +256,10 @@ Guardrails checked in code right before each tranche transfer ([fund.ts:56](agen
 | --- | --- |
 | ENSv2 Sepolia contracts | Addresses in [ens.ts:24](shared/src/ens.ts#L24). |
 | Root name registration (commit, then register) | [ens-register.ts:66](scripts/ens-register.ts#L66) and line 76. |
-| Subnames, records in one resolver multicall | [ens-setup-agents.ts:195](scripts/ens-setup-agents.ts#L195); one resolver per worker at line 138. |
-| Records used | `description`, `url`, `agent-context` and `agent-endpoint[x402]` (ENSIP-26), `payment-preference` (ENSIP-31, set at [ens-setup-agents.ts:118](scripts/ens-setup-agents.ts#L118) from [ens.ts:98](shared/src/ens.ts#L98)), and `<project>.hedera.account`, `.hedera.ledger`, `.hedera.payto`, `.hedera.ratings`, `.funding.status`, `.rating`, `.agents` ([records.ts:9](shared/src/records.ts#L9)). |
+| Subnames, records in one resolver multicall | [ens-setup-agents.ts:204](scripts/ens-setup-agents.ts#L204); one resolver per worker at line 147. |
+| Records used | `description`, `url`, `agent-context` and `agent-endpoint[x402]` (ENSIP-26), `payment-preference` (ENSIP-31, set at [ens-setup-agents.ts:127](scripts/ens-setup-agents.ts#L127) from [ens.ts:98](shared/src/ens.ts#L98)), and `<project>.hedera.account`, `.hedera.ledger`, `.hedera.payto`, `.hedera.ratings`, `.funding.status`, `.rating`, `.agents` ([records.ts:9](shared/src/records.ts#L9)). |
 | Discovery by name | Agents resolve each other with [ens.ts:135](shared/src/ens.ts#L135); the dashboard starts from the root name's `agents` record in [dashboard/src/data/ens.ts:81](dashboard/src/data/ens.ts#L81). |
-| Scoped setter roles | Granted in [ens-setup-agents.ts:211](scripts/ens-setup-agents.ts#L211). The investor writes status and rating ([ens.ts:188](shared/src/ens.ts#L188)); a worker writes its own payTo ([negotiate.ts:88](agents/src/worker/negotiate.ts#L88)). `ens-whois` shows an allowed write and a reverted one. |
+| Scoped setter roles | Granted in [ens-setup-agents.ts:220](scripts/ens-setup-agents.ts#L220). The investor writes status and rating ([ens.ts:188](shared/src/ens.ts#L188)); a worker writes its own payTo ([negotiate.ts:88](agents/src/worker/negotiate.ts#L88)). `ens-whois` shows an allowed write and a reverted one. |
 | Name-bound signatures | The worker signs the offer hash ([negotiate.ts:81](agents/src/worker/negotiate.ts#L81), hash in [negotiation.ts:42](shared/src/negotiation.ts#L42)); the investor checks it against the name's address. |
 
 Not used: ENSIP-25 (needs an ERC-8004 registry) and ENSIP-28 (consent signatures cannot be checked for Hedera accounts created without an EVM alias).
@@ -264,11 +277,15 @@ Hedera testnet:
 | researchbot account | [0.0.11733022](https://hashscan.io/testnet/account/0.0.11733022) |
 | signalbot account | [0.0.11733020](https://hashscan.io/testnet/account/0.0.11733020) |
 | rentdata account | [0.0.11733027](https://hashscan.io/testnet/account/0.0.11733027) |
+| translatebot account | [0.0.11757623](https://hashscan.io/testnet/account/0.0.11757623) |
+| tagbot account | [0.0.11757624](https://hashscan.io/testnet/account/0.0.11757624) |
 | Decisions topic | [0.0.11733395](https://hashscan.io/testnet/topic/0.0.11733395) |
 | Ratings topic | [0.0.11734829](https://hashscan.io/testnet/topic/0.0.11734829) |
 | researchbot ledger | [0.0.11733394](https://hashscan.io/testnet/topic/0.0.11733394) |
 | signalbot ledger | [0.0.11733393](https://hashscan.io/testnet/topic/0.0.11733393) |
 | rentdata ledger | [0.0.11733398](https://hashscan.io/testnet/topic/0.0.11733398) |
+| translatebot ledger | [0.0.11757626](https://hashscan.io/testnet/topic/0.0.11757626) |
+| tagbot ledger | [0.0.11757625](https://hashscan.io/testnet/topic/0.0.11757625) |
 | Auditor ledger | [0.0.11734830](https://hashscan.io/testnet/topic/0.0.11734830) |
 | researchbot RevenueSplit (tier A, 12%, 1.3x cap) | [0.0.11735320](https://hashscan.io/testnet/contract/0.0.11735320) |
 | signalbot RevenueSplit (funding stopped) | [0.0.11735356](https://hashscan.io/testnet/contract/0.0.11735356) |
@@ -283,6 +300,9 @@ ENSv2 on Sepolia:
 | researchbot.agentvc.eth | [0xa062…89CD](https://sepolia.etherscan.io/address/0xa062f8E70c47A8bF1C77B5680ad0FC7ee9e489CD) | [0xFF7C…D825](https://sepolia.etherscan.io/address/0xFF7C18A0e888b62410173885bB6318475eF3D825) |
 | signalbot.agentvc.eth | [0x2F14…7f40](https://sepolia.etherscan.io/address/0x2F146366bb429c1BE3112f19B7A3f8FB68677f40) | [0x3827…15d6](https://sepolia.etherscan.io/address/0x382789fdd9E2c2F5f83Dd3233BBf7E61E12c15d6) |
 | rentdata.agentvc.eth | [0x8D2c…0Fa2](https://sepolia.etherscan.io/address/0x8D2cd99074026372CD2A62168557892bC5a30Fa2) | [0xfa5e…4750](https://sepolia.etherscan.io/address/0xfa5e7F4CFE11Ff33E3ceA8301c6070E4239e4750) |
+| translatebot.agentvc.eth | [0x715D…75F3](https://sepolia.etherscan.io/address/0x715D2ea8aaBac0cF2dB14b97aec1f42e687475F3) | [0xE348…8CD0](https://sepolia.etherscan.io/address/0xE348A46ceD5CF68649f466D093bfe42a7ab48CD0) |
+| tagbot.agentvc.eth | [0xAdC6…471d](https://sepolia.etherscan.io/address/0xAdC6719f58954A05242e93f6cE3F39166ef7471d) | [0xc2e3…799d](https://sepolia.etherscan.io/address/0xc2e3C596D9f3FE44F97bFaEFdBA779135bEA799d) |
+| Approver (on investor.agentvc.eth) | [0x6c26…9E23](https://sepolia.etherscan.io/address/0x6c260b3A5e976A843Ffe3D7E1f61390A76639E23) | |
 
 The dashboard shows every record, message and transfer live, with HashScan links.
 
@@ -310,6 +330,7 @@ The dashboard shows every record, message and transfer live, with HashScan links
 | `X402_FACILITATOR_URL` | x402 facilitator |
 | `LLM_PROVIDER`, `LLM_MODEL`, `LLM_API_KEY` | LLM for worker services and investor decisions |
 | `SEPOLIA_RPC_URL`, `ENS_PRIVATE_KEY`, `ENS_ROOT_NAME` | ENS setup and resolution |
+| `APPROVER_PRIVATE_KEY` | The human approver; its address goes on the investor's `agentvc.approver` record |
 | `DEMO_PERIOD_MINUTES`, `MAX_PER_DEAL`, `APPROVAL_THRESHOLD`, `OFFER_TTL_MINUTES`, `MILESTONE_GROWTH_PCT`, `STOP_DROP_PCT` | Demo tuning; defaults in `.env.example` |
 | `VITE_ENS_ROOT_NAME`, `VITE_SEPOLIA_RPC_URL`, `VITE_MIRROR_NODE_URL` | Public values for the dashboard |
 
@@ -334,11 +355,17 @@ pnpm --filter @agent-investor/agents auditor
 pnpm --filter @agent-investor/agents worker researchbot
 pnpm --filter @agent-investor/agents worker signalbot
 pnpm --filter @agent-investor/agents worker rentdata
+pnpm --filter @agent-investor/agents worker translatebot
+pnpm --filter @agent-investor/agents worker tagbot
 pnpm --filter @agent-investor/agents investor
 
 $S seed-payments                              # three periods of customer payments
 $S demo-pitches                               # researchbot and signalbot funded, rentdata rejected
 $S seed-period                                # researchbot grows (tranche 2), signalbot drops (stopped)
+$S seed-payments translatebot tagbot          # two pricier workers whose deals exceed APPROVAL_THRESHOLD
+$S demo-pitches translatebot tagbot           # both held: PENDING_APPROVAL
+$S run approve <offerId>                       # signed with APPROVER_PRIVATE_KEY; tranche 1 is paid
+$S run reject <offerId> <reason>               # signed rejection; the worker reclaims its payTo
 pnpm --filter dashboard dev                   # http://localhost:5173
 ```
 

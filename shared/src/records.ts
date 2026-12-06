@@ -20,6 +20,7 @@ export function agentTextKeysFor(root: string) {
     rating: `${project}.rating`,
     agents: `${project}.agents`, // on the root name: comma-separated labels of every agent subname
     ratingsTopic: `${project}.hedera.ratings`, // on the investor: HCS topic of its ratings
+    approver: `${project}.approver`, // on the investor: the address whose signature approves or rejects a held deal
   };
 }
 

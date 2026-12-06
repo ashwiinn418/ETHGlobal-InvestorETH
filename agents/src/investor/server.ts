@@ -1,5 +1,6 @@
 import express, { type Response } from "express";
-import { DealReady, INVESTOR, Pitch, WorkerReply, periodMs, readAccounts } from "@agent-investor/shared";
+import { ApprovalRequest, DealReady, INVESTOR, Pitch, WorkerReply, periodMs, readAccounts } from "@agent-investor/shared";
+import { handleApproval } from "./approvals.ts";
 import { handlePitch, handleReady, handleReply } from "./deals.ts";
 import { monitorOnce } from "./monitor.ts";
 
@@ -45,6 +46,15 @@ app.post("/deals/ready", async (req, res) => {
     return;
   }
   await answer(res, () => handleReady(ready.data.offerId));
+});
+
+app.post("/approvals", async (req, res) => {
+  const request = ApprovalRequest.safeParse(req.body);
+  if (!request.success) {
+    res.status(400).json({ error: "Expected { action: APPROVE | REJECT, offerId, reason, signature }" });
+    return;
+  }
+  await answer(res, () => handleApproval(request.data));
 });
 
 async function monitor(): Promise<void> {

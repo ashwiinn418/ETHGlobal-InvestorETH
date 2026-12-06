@@ -20,16 +20,18 @@ const client = operatorClient();
 const ensure = (current: string | undefined, memo: string, writer: KeyPair) =>
   current ? Promise.resolve(current) : createTopic(client, memo, writer);
 
-const [workerA, workerB, workerC, auditor, decisions, ratings] = await Promise.all([
+const [workerA, workerB, workerC, workerD, workerE, auditor, decisions, ratings] = await Promise.all([
   ensure(existing.ledgers?.workerA, "researchbot ledger", accounts.workerA),
   ensure(existing.ledgers?.workerB, "signalbot ledger", accounts.workerB),
   ensure(existing.ledgers?.workerC, "rentdata ledger", accounts.workerC),
+  ensure(existing.ledgers?.workerD, "translatebot ledger", accounts.workerD),
+  ensure(existing.ledgers?.workerE, "tagbot ledger", accounts.workerE),
   ensure(existing.ledgers?.auditor, "auditor ledger", accounts.auditor),
   ensure(existing.decisions, "investor decisions", accounts.investor),
   ensure(existing.ratings, "investor ratings", accounts.investor),
 ]);
 client.close();
 
-const topics = Topics.parse({ ledgers: { workerA, workerB, workerC, auditor }, decisions, ratings });
+const topics = Topics.parse({ ledgers: { workerA, workerB, workerC, workerD, workerE, auditor }, decisions, ratings });
 writeLocal(TOPICS_FILE, topics);
 console.log(JSON.stringify(topics, null, 2));

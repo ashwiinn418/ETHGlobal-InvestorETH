@@ -86,7 +86,7 @@ async function checkDeal(deal: Deal, messages: DecisionMessage[]): Promise<void>
 export function monitorOnce(): Promise<void> {
   return serially(async () => {
     const { deals, messages } = await readDeals();
-    for (const deal of deals.filter((d) => !d.closed)) {
+    for (const deal of deals.filter((d) => !d.closed && !d.declined)) {
       try {
         await checkDeal(deal, messages);
       } catch (error) {

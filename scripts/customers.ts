@@ -21,6 +21,18 @@ const INPUTS: Record<WorkerName, string[]> = {
     "Major exchange reports record trading volume for the quarter",
   ],
   rentdata: ["Andheri West", "Bandra West", "Powai", "Lower Parel", "Thane West"],
+  translatebot: [
+    "The meeting has moved to Thursday afternoon.",
+    "Please confirm the delivery address before we ship the order.",
+    "Our office is closed on public holidays.",
+    "The invoice is attached; payment is due within 30 days.",
+  ],
+  tagbot: [
+    "Hedera Consensus Service gives applications a fair, timestamped ordering of messages without running their own blockchain.",
+    "Monsoon rains delayed the harvest across Maharashtra, pushing up vegetable prices in city markets.",
+    "The new metro line cuts the commute from Thane to the airport to under an hour.",
+    "Small businesses are adopting UPI payments faster than card terminals.",
+  ],
 };
 
 export type Result = { ok: number; failed: number; revenue: number; payers: Set<string> };

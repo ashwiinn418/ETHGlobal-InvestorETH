@@ -15,6 +15,7 @@ import {
   setRating,
   TRANCHE_SHARES,
 } from "@agent-investor/shared";
+import { verifiedApproval } from "./approver.ts";
 import { guardrails } from "./config.ts";
 import { logDecision } from "./log.ts";
 
@@ -63,8 +64,8 @@ export async function releaseTranche(deal: Deal, messages: DecisionMessage[], re
   if (deal.amount > guardrails.maxPerDeal) {
     return stopFunding(deal, messages, `Deal of ${tusdc(deal.amount)} is above MAX_PER_DEAL ${tusdc(guardrails.maxPerDeal)}`, "guardrail");
   }
-  if (deal.amount > guardrails.approvalThreshold && !deal.approved) {
-    const why = `${tusdc(deal.amount)} is above the ${tusdc(guardrails.approvalThreshold)} approval threshold; approve with scripts approve ${deal.offerId}`;
+  if (deal.amount > guardrails.approvalThreshold && !(await verifiedApproval(deal, messages))) {
+    const why = `${tusdc(deal.amount)} is above the ${tusdc(guardrails.approvalThreshold)} approval threshold; the approver in investor's ENS record must sign approve ${deal.offerId}`;
     if (!deal.pendingApproval) {
       await logDecision({ type: "PENDING_APPROVAL", ensName: deal.ensName, offerId: deal.offerId, amount: deal.amount, threshold: guardrails.approvalThreshold, reason: why });
       await setFundingStatus(deal.ensName, "pending approval");

@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import {
   AccountCreateTransaction,
   type Client,
@@ -21,6 +21,8 @@ const FUNDING = {
   workerA: { hbar: 10, tusdc: 10 },
   workerB: { hbar: 10, tusdc: 10 },
   workerC: { hbar: 10, tusdc: 10 },
+  workerD: { hbar: 10, tusdc: 2 },
+  workerE: { hbar: 10, tusdc: 2 },
   payer: { hbar: 2, tusdc: 20 },
 } satisfies Record<string, Funding>;
 
@@ -54,27 +56,34 @@ async function createAccount(client: Client, funding: Funding): Promise<KeyPair>
   return { id: accountId.toString(), key: `0x${key.toStringRaw()}` };
 }
 
-if (existsSync(ACCOUNTS_FILE)) {
-  console.log("accounts.local.json already exists — skipping.");
-} else {
-  const client = operatorClient();
-  const [investor, auditor, computeVendor, workerA, workerB, workerC, ...payers] = await Promise.all([
-    createAccount(client, FUNDING.investor),
-    createAccount(client, FUNDING.auditor),
-    createAccount(client, FUNDING.computeVendor),
-    createAccount(client, FUNDING.workerA),
-    createAccount(client, FUNDING.workerB),
-    createAccount(client, FUNDING.workerC),
-    ...Array.from({ length: PAYER_COUNT }, () => createAccount(client, FUNDING.payer)),
-  ]);
-  client.close();
+// Creates only the accounts missing from accounts.local.json; existing keys are never replaced.
+const existing: Partial<Accounts> = existsSync(ACCOUNTS_FILE) ? JSON.parse(readFileSync(ACCOUNTS_FILE, "utf8")) : {};
+const client = operatorClient();
+const ensure = (name: Exclude<keyof Accounts, "payers">) => {
+  const current = existing[name];
+  if (current) return Promise.resolve(current);
+  return createAccount(client, FUNDING[name]).then((account) => {
+    console.log(`  created ${name.padEnd(14)} ${account.id}`);
+    return account;
+  });
+};
 
-  const accounts: Accounts = { investor, auditor, computeVendor, workerA, workerB, workerC, payers };
-  writeLocal(ACCOUNTS_FILE, accounts);
+const [investor, auditor, computeVendor, workerA, workerB, workerC, workerD, workerE, payers] = await Promise.all([
+  ensure("investor"),
+  ensure("auditor"),
+  ensure("computeVendor"),
+  ensure("workerA"),
+  ensure("workerB"),
+  ensure("workerC"),
+  ensure("workerD"),
+  ensure("workerE"),
+  existing.payers ?? Promise.all(Array.from({ length: PAYER_COUNT }, () => createAccount(client, FUNDING.payer))),
+]);
+client.close();
 
-  console.log(`Created ${6 + payers.length} accounts:`);
-  for (const [name, account] of Object.entries(accounts)) {
-    if (name !== "payers") console.log(`  ${name.padEnd(14)} ${(account as KeyPair).id}`);
-  }
-  console.log(`  payers         ${payers.map((p) => p.id).join(", ")}`);
+const accounts: Accounts = { investor, auditor, computeVendor, workerA, workerB, workerC, workerD, workerE, payers };
+writeLocal(ACCOUNTS_FILE, accounts);
+for (const [name, account] of Object.entries(accounts)) {
+  if (name !== "payers") console.log(`  ${name.padEnd(14)} ${(account as KeyPair).id}`);
 }
+console.log(`  payers         ${payers.map((p) => p.id).join(", ")}`);

@@ -14,7 +14,8 @@
     "demo-pitches": "tsx demo-pitches.ts",
     "deploy-split": "tsx deploy-split.ts",
     "seed-period": "tsx seed-period.ts",
-    "approve": "tsx approve.ts"
+    "approve": "tsx approve.ts",
+    "reject": "tsx reject.ts"
   },
   "dependencies": {
     "@agent-investor/agents": "workspace:*",
