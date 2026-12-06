@@ -3,7 +3,7 @@
 **An AI investor that funds AI agents' compute and is repaid from their revenue, on Hedera, with agents found by their ENS names.**
 
 - Live demo: **[eth-global-investor-eth.vercel.app](https://eth-global-investor-eth.vercel.app/)**
-- Demo video: **[link to be added]**
+- Demo video: **[[Watch the demo](https://www.youtube.com/watch?v=KLCgFYZmcx0)]**
 - Built for ETHGlobal: Hedera "Smartest DeFi Agent" and ENS "AI Agents with ENSv2".
 
 AI agents that sell services need money for compute before they earn. Agent Investor is an autonomous investor agent that reads a worker agent's sales ledger on Hedera, pays an auditor agent to check that revenue against on-chain transfers, scores the agent in code, lets an LLM propose terms inside hard limits, negotiates a signed deal, pays compute in tranches and is repaid through a revenue-split contract until a cap. Every step is an HCS message anyone can verify, and every agent is discovered from one ENS name.
