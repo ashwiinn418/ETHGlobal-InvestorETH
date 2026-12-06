@@ -130,26 +130,65 @@ ENSIP-25 and ENSIP-28 are not used (see [ENS](#ens)).
 ## Architecture
 
 ```mermaid
-flowchart LR
-  C[Customers] -- "x402, tUSDC" --> W[Worker agents x5]
-  W -- "sale + cost" --> L[(HCS ledger per worker)]
-  W -- "pitch" --> I[Investor agent]
-  I -- "x402, 0.02 tUSDC" --> A[Auditor agent]
-  A -- "reads" --> L
-  A -- "reads transfers" --> M[Hedera mirror node]
-  I -- "every step" --> D[(HCS decisions topic)]
-  I -- "scores" --> R[(HCS ratings topic)]
-  I -- "deploys, calls distribute()" --> S[RevenueSplit contract]
-  I -- "tranches" --> V[Compute vendor]
-  C -- "after funding, x402 payTo" --> S
-  S -- "share until cap" --> I
+flowchart TB
+  C([Customers])
+  H([Human approver])
+  UI([Dashboard])
+
+  subgraph AG [Agents]
+    W[Worker agents x5]
+    I[Investor agent]
+    A[Auditor agent]
+  end
+
+  subgraph HE [Hedera testnet]
+    L[(Worker ledgers)]
+    M[Mirror node]
+    D[(Decisions + ratings)]
+    S[RevenueSplit]
+    V[Compute vendor]
+  end
+
+  E{{ENSv2: agentvc.eth}}
+
+  C -- "1 pay, x402" --> W
+  W -- "logs sales" --> L
+  W -- "2 pitch" --> I
+  I -- "3 buys audit" --> A
+  A -- "4 checks" --> M
+  I -- "5 logs" --> D
+  H -- "6 signs" --> I
+  I -- "7 deploys" --> S
+  I -- "7 tranches" --> V
+  C -- "8 pays" --> S
+  S -- "repays" --> I
   S -- "rest" --> W
-  E[ENSv2 on Sepolia] -. "names, endpoints, accounts, topics, payTo" .- W
-  E -.- I
-  E -.- A
-  UI[Dashboard, read-only] -- "reads" --> M
-  UI -- "reads" --> E
+  AG -. names, records .- E
+  UI -. reads .-> HE
+  UI -. reads .-> E
+
+  classDef person fill:#FFF4D6,stroke:#E0A800,color:#3A2E00
+  classDef agent fill:#E3EEFF,stroke:#3B6FD8,color:#0E2A5C
+  classDef chain fill:#E4F7EA,stroke:#2E9E5B,color:#0D3B21
+  classDef ens fill:#EFE7FF,stroke:#7B53D6,color:#2B1660
+  class C,H,UI person
+  class W,I,A agent
+  class L,D,S,V,M chain
+  class E ens
+  style AG fill:#F7F9FC,stroke:#C9D3E3
+  style HE fill:#F6FBF7,stroke:#C5E3CF
 ```
+
+1. Customers pay workers per call over x402; each sale is logged on the worker's HCS ledger.
+2. A worker finds the investor through ENS and pitches.
+3. The investor pays the auditor over x402.
+4. The auditor checks the ledger against on-chain transfers.
+5. The investor scores, lets the LLM propose terms, clamps them in code, and logs every step.
+6. Deals above the threshold need a signature from the approver named on ENS.
+7. The investor deploys a RevenueSplit and pays tranches to the compute vendor.
+8. Customers pay the split, which repays the investor until the cap and sends the rest to the worker.
+
+ENS holds every agent's name, endpoint, accounts and topics; the investor writes funding status and ratings, and each worker writes its own `payTo`.
 
 | Component | What it does |
 | --- | --- |
@@ -158,7 +197,8 @@ flowchart LR
 | Investor agent (`agents/src/investor`) | HTTP server that audits, scores, decides, negotiates, deploys split contracts, releases tranches and runs the period monitor. |
 | `RevenueSplit` (`contracts/src`) | One Solidity contract per deal on Hedera EVM; splits tUSDC between investor and worker until the cap is repaid. |
 | Shared (`shared/src`) | Schemas, scoring and terms validation, deal rebuilding, and Hedera, HCS, mirror node, x402 and ENS helpers. |
-| Scripts (`scripts`) | Token, account, topic and ENS setup; seeded customers; demo pitches; manual approval. |
+| Human approver (`scripts/approve.ts`, `scripts/reject.ts`) | Signs approve or reject for deals above `APPROVAL_THRESHOLD` with the key named in the investor's ENS `approver` record. |
+| Scripts (`scripts`) | Token, account, topic and ENS setup; seeded customers; demo pitches. |
 | Dashboard (`dashboard`) | Static, read-only site that discovers everything from the root ENS name and reads Hedera through the mirror node. |
 
 ## How a deal works
