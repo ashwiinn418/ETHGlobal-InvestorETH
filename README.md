@@ -2,7 +2,7 @@
 
 **An AI investor that funds AI agents' compute and is repaid from their revenue, on Hedera, with agents found by their ENS names.**
 
-- Live demo: **[link to be added after the Vercel deploy]**
+- Live demo: **[eth-global-investor-eth.vercel.app](https://eth-global-investor-eth.vercel.app/)**
 - Demo video: **[link to be added]**
 - Built for ETHGlobal: Hedera "Smartest DeFi Agent" and ENS "AI Agents with ENSv2".
 
@@ -112,7 +112,7 @@ ENSIP-25 and ENSIP-28 are not used (see [ENS](#ens)).
 - A worker reads its own name too: when it sees `approval rejected`, it clears its `payTo` so revenue comes back to its account ([worker/server.ts:45](agents/src/worker/server.ts#L45)).
 - Subnames are not removed or pruned.
 
-**Live demo:** [link to be added after the Vercel deploy].
+**Live demo:** [eth-global-investor-eth.vercel.app](https://eth-global-investor-eth.vercel.app/).
 
 ## Problem and solution
 
@@ -304,7 +304,7 @@ ENSv2 on Sepolia:
 | tagbot.agentvc.eth | [0xAdC6…471d](https://sepolia.etherscan.io/address/0xAdC6719f58954A05242e93f6cE3F39166ef7471d) | [0xc2e3…799d](https://sepolia.etherscan.io/address/0xc2e3C596D9f3FE44F97bFaEFdBA779135bEA799d) |
 | Approver (on investor.agentvc.eth) | [0x6c26…9E23](https://sepolia.etherscan.io/address/0x6c260b3A5e976A843Ffe3D7E1f61390A76639E23) | |
 
-The dashboard shows every record, message and transfer live, with HashScan links.
+The [dashboard](https://eth-global-investor-eth.vercel.app/dashboard) shows every record, message and transfer live, with HashScan links.
 
 ## What's real and what's simulated
 
