@@ -130,8 +130,8 @@ flowchart LR
   S -- "share until cap" --> I
   S -- "rest" --> W
   E[ENSv2 on Sepolia] -. "names, endpoints, accounts, topics, payTo" .- W
-  E -. .- I
-  E -. .- A
+  E -.- I
+  E -.- A
   UI[Dashboard, read-only] -- "reads" --> M
   UI -- "reads" --> E
 ```
