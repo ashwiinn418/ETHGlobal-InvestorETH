@@ -129,14 +129,8 @@ ENSIP-25 and ENSIP-28 are not used (see [ENS](#ens)).
 
 <img width="887" height="650" alt="Agent Investor architecture: customers, worker, investor and auditor agents, human approver, Hedera testnet and ENSv2" src="https://github.com/user-attachments/assets/f85a9020-756f-4720-9150-124d56f528df" />
 
-1. Customers pay workers per call over x402; each sale is logged on the worker's HCS ledger.
-2. A worker finds the investor through ENS and pitches.
-3. The investor pays the auditor over x402.
-4. The auditor checks the ledger against on-chain transfers.
-5. The investor scores, lets the LLM propose terms, clamps them in code, and logs every step.
-6. Deals above the threshold need a signature from the approver named on ENS.
-7. The investor deploys a RevenueSplit and pays tranches to the compute vendor.
-8. Customers pay the split, which repays the investor until the cap and sends the rest to the worker.
+<img width="880" height="782" alt="image" src="https://github.com/user-attachments/assets/909dd8b7-935f-4472-ab8f-f8908e8c6448" />
+
 
 ENS holds every agent's name, endpoint, accounts and topics; the investor writes funding status and ratings, and each worker writes its own `payTo`.
 
