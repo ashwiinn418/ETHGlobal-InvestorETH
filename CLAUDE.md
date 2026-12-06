@@ -9,7 +9,6 @@ Guidance for Claude Code when working in this repo, and a record of how Claude i
 - Before installing any package, check it exists on npm and use its current stable version. If a named package doesn't exist or has a different name, stop and say so — never substitute silently.
 - Small, readable files. No dead code, no commented-out code, no stray `console.log`s.
 - Never commit secrets. Read config only from `.env`.
-- Conventional commit messages: `feat|fix|chore|docs|test(scope): message`.
 - Guardrails live in code, never only in prompts: the LLM proposes, code validates.
 - No mock or fallback data once the real integration exists; failures surface as errors.
 - Keep the dashboard minimal and keep its Docs page (`dashboard/src/Docs.tsx`) in sync with how the system works.
@@ -20,7 +19,7 @@ TypeScript, Node 22, pnpm workspaces, tsx, @hiero-ledger/sdk (not @hashgraph/sdk
 
 ## How Claude is used
 
-The project idea, architecture, stack and step plan are the author's. Claude Code is used as a pair programmer, one reviewed step at a time; the author reviews and commits every change.
+The project idea, architecture, stack and step plan are the author's. Claude Code is used as a pair programmer, one reviewed step at a time; I reviews and commits every change.
 
 | Step | What Claude did |
 | ---- | --------------- |
