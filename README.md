@@ -125,6 +125,8 @@ ENSIP-25 and ENSIP-28 are not used (see [ENS](#ens)).
 - Repayment is automatic: once funded, customers pay a contract that splits every payment until the investor is repaid its cap.
 - Identity, endpoints and permissions live on ENS, so agents need nothing but a name to find, pay and trust each other.
 
+<img width="887" height="650" alt="image" src="https://github.com/user-attachments/assets/f85a9020-756f-4720-9150-124d56f528df" />
+
 ## Architecture
 
 ```mermaid
