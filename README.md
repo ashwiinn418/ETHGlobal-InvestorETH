@@ -125,59 +125,9 @@ ENSIP-25 and ENSIP-28 are not used (see [ENS](#ens)).
 - Repayment is automatic: once funded, customers pay a contract that splits every payment until the investor is repaid its cap.
 - Identity, endpoints and permissions live on ENS, so agents need nothing but a name to find, pay and trust each other.
 
-<img width="887" height="650" alt="image" src="https://github.com/user-attachments/assets/f85a9020-756f-4720-9150-124d56f528df" />
-
 ## Architecture
 
-```mermaid
-flowchart TB
-  C([Customers])
-  H([Human approver])
-  UI([Dashboard])
-
-  subgraph AG [Agents]
-    W[Worker agents x5]
-    I[Investor agent]
-    A[Auditor agent]
-  end
-
-  subgraph HE [Hedera testnet]
-    L[(Worker ledgers)]
-    M[Mirror node]
-    D[(Decisions + ratings)]
-    S[RevenueSplit]
-    V[Compute vendor]
-  end
-
-  E{{ENSv2: agentvc.eth}}
-
-  C -- "1 pay, x402" --> W
-  W -- "logs sales" --> L
-  W -- "2 pitch" --> I
-  I -- "3 buys audit" --> A
-  A -- "4 checks" --> M
-  I -- "5 logs" --> D
-  H -- "6 signs" --> I
-  I -- "7 deploys" --> S
-  I -- "7 tranches" --> V
-  C -- "8 pays" --> S
-  S -- "repays" --> I
-  S -- "rest" --> W
-  AG -. names, records .- E
-  UI -. reads .-> HE
-  UI -. reads .-> E
-
-  classDef person fill:#FFF4D6,stroke:#E0A800,color:#3A2E00
-  classDef agent fill:#E3EEFF,stroke:#3B6FD8,color:#0E2A5C
-  classDef chain fill:#E4F7EA,stroke:#2E9E5B,color:#0D3B21
-  classDef ens fill:#EFE7FF,stroke:#7B53D6,color:#2B1660
-  class C,H,UI person
-  class W,I,A agent
-  class L,D,S,V,M chain
-  class E ens
-  style AG fill:#F7F9FC,stroke:#C9D3E3
-  style HE fill:#F6FBF7,stroke:#C5E3CF
-```
+<img width="887" height="650" alt="Agent Investor architecture: customers, worker, investor and auditor agents, human approver, Hedera testnet and ENSv2" src="https://github.com/user-attachments/assets/f85a9020-756f-4720-9150-124d56f528df" />
 
 1. Customers pay workers per call over x402; each sale is logged on the worker's HCS ledger.
 2. A worker finds the investor through ENS and pitches.
